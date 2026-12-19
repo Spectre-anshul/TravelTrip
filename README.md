@@ -1,50 +1,111 @@
 # TravelTrip
 
-Backend skeleton for the Winter Hacks build. Serverless on AWS: API Gateway, Lambda, DynamoDB, Bedrock,
-Amazon Location Service, EventBridge Scheduler, SES.
+Winter trip plans that re-check themselves. You enter a destination, dates, budget and interests; TravelTrip plans the
+days, then keeps re-reading the weather forecast and local news. When a storm, strike or closure affects the trip, it
+swaps only the affected stops and emails the revised plan with a source link for every change.
 
-## Deploy
+Live demo: https://main.d38bf82ubn3k3z.amplifyapp.com (no sign-up)
 
-**Region: deploy the whole stack in `ap-south-1` (Mumbai).** This account's policy denies Lambda, DynamoDB, API Gateway,
-SES, Scheduler and Location Service in `us-east-1` and `us-west-2`. Bedrock calls are allowed in those regions, so the
-worker calls Bedrock in `us-east-1` (`BedrockRegion` parameter) with a `us.` model id, while everything else runs in Mumbai.
-Run `aws configure set region ap-south-1` before deploying, and create the SES identities in `ap-south-1` too.
-
-Needs the AWS CLI logged in, SAM CLI, and Python 3.12 (or Docker for `--use-container`).
+## Architecture
 
 ```
-sam build            # add --use-container if you have no Python 3.12
-sam deploy --guided --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
+Browser (Amplify Hosting: frontend/)
+   │  HTTPS, throttled
+   ▼
+API Gateway HTTP API ──► api Lambda ──► DynamoDB (trips, plan versions, alerts, check log)
+                             │ async invoke
+                             ▼
+EventBridge Scheduler ──► worker Lambda ──► Amazon Bedrock (generate · classify · re-plan)
+   (daily, per trip)         │          ──► Amazon Location Service (geocode every place)
+                             │          ──► Open-Meteo, GDELT, Wikipedia (public, no keys)
+                             ▼
+                        notifier Lambda ──► Amazon SES (email)
 ```
 
-Answers for the guided prompts: stack name `travelview`, region `ap-south-1`, `ModelId` and `SenderEmail` as needed,
-and `y` to "may not have authorization defined" (the API is public on purpose; it is throttled).
-Later deploys: `sam build && sam deploy`.
+Everything is serverless and deployed from one SAM template (`template.yaml`). The worker is the only component that
+calls Bedrock, Location Service and the public data sources. Opening a trip, the "Re-evaluate now" button and the daily
+schedule all run the same code path (`src/worker/recheck.py`).
 
-The deploy prints `ApiUrl`. Then:
+| Service | Role |
+| --- | --- |
+| Amplify Hosting | Serves `frontend/` |
+| API Gateway (HTTP API) | Public entry point, throttled (burst 10, 5 req/s) |
+| Lambda | `api` (HTTP), `worker` (generation and re-checks), `notifier` (email) |
+| Amazon Bedrock | Three calls: itinerary generation, headline classification, minimal-change re-plan |
+| Amazon Location Service | Geocodes every place; a place it cannot find is dropped, so the map shows no invented points |
+| DynamoDB | One table: `META`, `PLAN#nnn`, `ALERT#…`, `CHECK#…`, plus `SEEN#` dedupe markers and the GDELT cache |
+| EventBridge Scheduler | One daily re-check per trip, ending the day after the trip |
+| Amazon SES | Sends the revised plan |
+| CloudWatch Logs | One JSON line per step (`event: recheck_step`) and per model call (`event: bedrock_call`) |
 
-```
-python scripts/smoke.py <ApiUrl>
-```
+## The re-check (src/worker/recheck.py)
 
-It creates a 2-day trip to Oslo, polls, and prints each place as `verified` (found by the geocoder) or `UNVERIFIED`.
-That run passing means: API Gateway -> Lambda -> Bedrock -> Location Service -> DynamoDB all work.
+1. **Load** the trip and its current plan version.
+2. **Weather**, no model (`weather.py`): Open-Meteo daily forecast for the part of the trip within 16 days. A day is
+   flagged at precipitation probability ≥ 70 %, snowfall > 5 cm, minimum temperature < −10 °C, or gusts ≥ 50 km/h.
+   Outdoor stops on flagged days are affected.
+3. **News** (`news.py`): GDELT DOC API, last 72 h, city or country plus disruption terms, English only, deduplicated.
+   One request per 6 s across all workers (shared limiter in DynamoDB); cached 30 min per city; a throttled reply
+   falls back to the cache.
+4. **Classify** (Bedrock): the model sees only numbered fetched headlines and returns, per number, relevance,
+   severity 0–3, area, affected plan places and a one-line impact. The alert's title and URL are copied from the
+   fetched article, never from the model.
+5. **Re-plan** only if a flagged day has outdoor stops or a new alert has severity ≥ 2. The model proposes replacement
+   days; code (`plandiff.py`) accepts changes only on affected days, puts back any place it was not allowed to remove,
+   geocodes new places, computes the diff and writes `PLAN#n+1`.
+6. **Notify**: if the plan changed or a new severity ≥ 2 alert appeared, email through SES (at most 5 per trip per day).
+   Each alert is written once (conditional put on `SEEN#<hash>`), so one alert never sends two emails.
+
+Every step is stored in a `CHECK#` item, shown in the "Re-check log" on the trip page.
+
+**Demo switch:** `?simulate=storm` (or `strike`, `closure`) on the trip page URL makes "Re-evaluate now" inject a
+severity-3 alert that is labelled *simulated* everywhere it appears and has no source link.
 
 ## Endpoints
 
 | Method and path | What it does |
 | --- | --- |
 | `POST /trips` | body: `city, country, startDate, days (1-5), budgetUsd, interests[], email?` -> `202 {tripId}` |
-| `GET /trips/{id}` | status, latest plan, alerts, check log; starts a re-check if the last one is over 30 minutes old |
-| `POST /trips/{id}/recheck` | starts a re-check now |
+| `GET /trips/{id}` | status and progress stage, latest plan, alerts, recent checks; starts a re-check if the last is > 30 min old |
+| `POST /trips/{id}/recheck[?simulate=storm]` | starts a re-check now |
+| `GET /trips/{id}/history` | every plan version with its change log, all alerts, the check log |
+| `POST /trips/{id}/email` | emails the current plan |
 
-## What is not built yet
+## Deploy
 
-`do_recheck` in `src/worker/app.py` only logs a check. Still to write: weather rules, news fetch and
-classification, minimal-change re-plan, diff, email through the notifier Lambda, `?simulate=` switch.
+**Region: `ap-south-1` (Mumbai) for the whole stack.** This account's policy denies Lambda, DynamoDB, API Gateway, SES,
+Scheduler and Location Service in `us-east-1` and `us-west-2`. Bedrock is called in `us-east-1` (`BedrockRegion`) with a
+`us.` inference profile id (`ModelId`).
+
+Needs the AWS CLI, the SAM CLI and Python 3.11.
+
+```
+sam build
+sam deploy --guided --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM   # later: sam build && sam deploy
+python scripts/deploy_frontend.py                                        # publishes frontend/ to Amplify
+```
+
+Parameters: `ModelId`, `BedrockRegion`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
+(used for the link in emails). Put the deployed `ApiUrl` in `frontend/config.js`.
+
+## Test
+
+```
+python -m unittest discover -s tests                          # weather rules, merge/diff guarantees, news cleaning
+python scripts/smoke.py <ApiUrl>                              # create a trip, wait for the plan
+python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first check, simulated storm, print every step
+```
+
+## Credits
+
+- Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
+- News: [The GDELT Project](https://www.gdeltproject.org/) DOC 2.0 API
+- Photos: Wikipedia REST API thumbnails, images from Wikimedia Commons, credited under each photo
+- Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Fonts: Fraunces and Inter from Google Fonts (SIL Open Font License)
+- AWS SDK for Python (boto3), AWS SAM
 
 ## Notes
 
-- Model id is the `ModelId` stack parameter; change it with `sam deploy --parameter-overrides ModelId=...`.
-- IAM statements for Bedrock, Location, Scheduler use `Resource: '*'` for hackathon speed; tighten after the demo.
-- Delete everything after judging with `sam delete`.
+- IAM statements for Bedrock, Location and Scheduler use `Resource: '*'` for hackathon speed.
+- Delete everything after judging with `sam delete` and by deleting the Amplify app.
