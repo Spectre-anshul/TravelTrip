@@ -70,7 +70,7 @@ def weather_alerts(plan, meta, wx):
 def classify(articles, plan, meta, start, end):
     """The model sees only numbered fetched headlines; alerts are rebuilt from the real articles."""
     if not articles:
-        return [], 0
+        return [], 0, None
     names = [p["name"] for d in plan["days"] for p in d["places"]]
     by_name = {" ".join(p["name"].lower().split()): p for d in plan["days"] for p in d["places"]}
     listing = "\n".join(
@@ -92,7 +92,7 @@ def classify(articles, plan, meta, start, end):
         reply = extract_json(call_model(CLASSIFY_SYSTEM, prompt, purpose="classify", max_tokens=3000, temperature=0))
     except Exception as exc:
         log("classify_failed", error=repr(exc)[:200])
-        return [], len(articles)
+        return [], len(articles), repr(exc)[:200]
     alerts = []
     for item in reply.get("items") or []:
         try:
@@ -120,7 +120,7 @@ def classify(articles, plan, meta, start, end):
             "affectedPlaceIds": [p["id"] for p in affected],
             "affectedPlaces": [p["name"] for p in affected],
         })
-    return alerts, len(articles)
+    return alerts, len(articles), None
 
 
 # ---------------------------------------------------------------- simulation (demo only)
@@ -286,8 +286,9 @@ def run(trip_id, simulate=None):
              headlines=[{"title": a["title"], "url": a["url"]} for a in feed["articles"][:8]])
 
         # 4. classify
-        n_alerts, n_sent = classify(feed["articles"], plan, meta, start, end)
-        step("classify", sent=n_sent, relevant=len(n_alerts), model=MODEL_ID if n_sent else None)
+        n_alerts, n_sent, c_error = classify(feed["articles"], plan, meta, start, end)
+        step("classify", sent=n_sent, relevant=len(n_alerts), model=MODEL_ID if n_sent else None,
+             **({"error": c_error} if c_error else {}))
 
         if simulate:
             sim = simulated_alert(plan, meta, simulate, today)

@@ -128,7 +128,8 @@ class Merge(unittest.TestCase):
 class News(unittest.TestCase):
     def test_query(self):
         q = news.build_query("Oslo", "Norway")
-        self.assertTrue(q.startswith('("Oslo" OR "Norway") (strike OR'))
+        self.assertTrue(q.startswith("(Oslo OR Norway) (strike OR"))
+        self.assertTrue(news.build_query("Salt Lake City", "USA").startswith('("Salt Lake City" OR USA)'))
         self.assertTrue(q.endswith("sourcelang:english"))
 
     def test_clean_dedupes_and_filters(self):

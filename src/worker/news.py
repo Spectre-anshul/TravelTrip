@@ -15,11 +15,17 @@ MIN_GAP_MS = 6000
 MAX_ARTICLES = 25
 
 
+def _term(name):
+    """GDELT rejects a quoted single word ("phrase is too short"): quote multi-word names only."""
+    name = re.sub(r'["()]', " ", name).strip()
+    return f'"{name}"' if " " in name else name
+
+
 def build_query(city, country):
     if country and country.strip().lower() != city.strip().lower():
-        where = f'("{city}" OR "{country}")'
+        where = f"({_term(city)} OR {_term(country)})"
     else:
-        where = f'"{city}"'
+        where = _term(city)
     return f"{where} ({' OR '.join(TERMS)}) sourcelang:english"
 
 
@@ -76,15 +82,18 @@ def clean(articles):
     return out[:MAX_ARTICLES]
 
 
+THROTTLED = "throttled"
+
+
 def _request(url):
-    """Returns parsed JSON, or None when GDELT throttled us (plain-text reply) or failed."""
+    """Returns parsed JSON; THROTTLED when GDELT asked us to slow down; None on any other failure."""
     req = urllib.request.Request(url, headers={"User-Agent": "TravelTrip/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             body = resp.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as err:
         log("gdelt_http_error", status=err.code)
-        return None
+        return THROTTLED if err.code == 429 else None
     except (urllib.error.URLError, TimeoutError) as err:
         log("gdelt_network_error", error=repr(err))
         return None
@@ -92,7 +101,7 @@ def _request(url):
         return json.loads(body)
     except json.JSONDecodeError:
         log("gdelt_not_json", start=body[:120])
-        return None
+        return THROTTLED if body.lower().startswith("please limit") else None
 
 
 def fetch(city, country):
@@ -108,9 +117,9 @@ def fetch(city, country):
         if not claim_slot():
             break
         payload = _request(gdelt_url(query))
-        if payload is not None:
-            break
-    if payload is None:
+        if payload is not THROTTLED:
+            break  # only a throttled reply is worth one retry
+    if payload is None or payload is THROTTLED:
         if cached:
             return {"status": "stale-cache", "query": query, "articles": cached.get("articles", []), "fetchedAt": int(cached["fetchedAt"])}
         return {"status": "unavailable", "query": query, "articles": [], "fetchedAt": None}
