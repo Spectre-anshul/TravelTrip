@@ -15,6 +15,10 @@ Parameters:
     Type: String
     Default: ''
     Description: SES-verified sender address (needed for the notifier)
+  FrontendUrl:
+    Type: String
+    Default: ''
+    Description: Public URL of the frontend, used for the link in emails
 
 Globals:
   Function:
@@ -93,6 +97,18 @@ Resources:
             ApiId: !Ref HttpApi
             Method: POST
             Path: /trips/{id}/recheck
+        History:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /trips/{id}/history
+        EmailPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /trips/{id}/email
 
   WorkerFunction:
     Type: AWS::Serverless::Function
@@ -105,6 +121,9 @@ Resources:
       Environment:
         Variables:
           NOTIFIER_NAME: !Ref NotifierFunction
+          FRONTEND_URL: !Ref FrontendUrl
+          SNOW_CM_THRESHOLD: '5'
+          MAX_EMAILS_PER_TRIP_PER_DAY: '5'
           WORKER_ARN: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-worker'
           SCHEDULER_ROLE_ARN: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${AWS::StackName}-scheduler'
       Policies:

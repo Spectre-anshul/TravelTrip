@@ -6,6 +6,7 @@ In the SES sandbox both the sender and the recipient must be verified.
 import os
 
 import boto3
+from botocore.exceptions import ClientError
 
 SES = boto3.client("sesv2")
 SENDER = os.environ.get("SENDER_EMAIL", "")
@@ -20,14 +21,22 @@ def handler(event, _context):
     body = {"Html": {"Data": event.get("html", ""), "Charset": "UTF-8"}}
     if event.get("text"):
         body["Text"] = {"Data": event["text"], "Charset": "UTF-8"}
-    resp = SES.send_email(
-        FromEmailAddress=SENDER,
-        Destination={"ToAddresses": [to]},
-        Content={
-            "Simple": {
-                "Subject": {"Data": event.get("subject", "Your trip update"), "Charset": "UTF-8"},
-                "Body": body,
-            }
-        },
-    )
+    try:
+        resp = SES.send_email(
+            FromEmailAddress=SENDER,
+            Destination={"ToAddresses": [to]},
+            Content={
+                "Simple": {
+                    "Subject": {"Data": event.get("subject", "Your trip update"), "Charset": "UTF-8"},
+                    "Body": body,
+                }
+            },
+        )
+    except ClientError as err:
+        # In the SES sandbox an unverified recipient gives MessageRejected: report it, do not crash.
+        code = err.response.get("Error", {}).get("Code", "ClientError")
+        msg = err.response.get("Error", {}).get("Message", "")
+        print(f"SES rejected: {code}: {msg}")
+        return {"ok": False, "error": f"{code}: {msg}"[:300]}
+    print(f"SES sent {resp['MessageId']}")
     return {"ok": True, "messageId": resp["MessageId"]}

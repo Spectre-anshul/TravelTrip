@@ -37,12 +37,23 @@ def respond(status, body):
     }
 
 
-def start_worker(trip_id, action):
+SIMULATE_RE = re.compile(r"^[a-z]{1,20}$")
+
+
+def start_worker(trip_id, action, **extra):
     LAMBDA.invoke(
         FunctionName=WORKER_NAME,
         InvocationType="Event",
-        Payload=json.dumps({"tripId": trip_id, "action": action}).encode(),
+        Payload=json.dumps({"tripId": trip_id, "action": action, **extra}).encode(),
     )
+
+
+def simulate_flag(event):
+    """Hidden demo switch: ?simulate=storm (or strike, closure) injects a labelled fake alert."""
+    value = ((event.get("queryStringParameters") or {}).get("simulate") or "").strip().lower()
+    if value in ("1", "true", "yes"):
+        value = "storm"
+    return value if SIMULATE_RE.match(value) else None
 
 
 def create_trip(event):
@@ -177,15 +188,48 @@ def recheck(event):
     if meta.get("status") != "ready":
         return respond(409, {"error": f"Trip is {meta.get('status')}"})
     if claim_check(pk, int(time.time())):
-        start_worker(trip_id, "recheck")
-        return respond(202, {"tripId": trip_id, "status": "checking"})
+        simulate = simulate_flag(event)
+        start_worker(trip_id, "recheck", **({"simulate": simulate} if simulate else {}))
+        return respond(202, {"tripId": trip_id, "status": "checking", "simulated": bool(simulate)})
     return respond(200, {"tripId": trip_id, "status": "already-checking"})
+
+
+def history(event):
+    trip_id = event["pathParameters"]["id"]
+    pk = f"TRIP#{trip_id}"
+    items = TABLE.query(KeyConditionExpression=Key("pk").eq(pk))["Items"]
+    if not any(i["sk"] == "META" for i in items):
+        return respond(404, {"error": "Trip not found"})
+    versions = sorted(
+        ({"version": int(i["version"]), "createdAt": i.get("createdAt"), "changeLog": i.get("changeLog", []),
+          "alertIds": i.get("alertIds", []), "plan": i.get("plan")} for i in items if i["sk"].startswith("PLAN#")),
+        key=lambda v: v["version"],
+    )
+    checks = sorted((i for i in items if i["sk"].startswith("CHECK#")), key=lambda i: i["sk"], reverse=True)[:30]
+    alerts = sorted((i for i in items if i["sk"].startswith("ALERT#")), key=lambda i: i["sk"], reverse=True)
+    return respond(200, {"tripId": trip_id, "versions": versions, "checks": checks, "alerts": alerts})
+
+
+def email_plan(event):
+    trip_id = event["pathParameters"]["id"]
+    pk = f"TRIP#{trip_id}"
+    meta = TABLE.get_item(Key={"pk": pk, "sk": "META"}).get("Item")
+    if not meta:
+        return respond(404, {"error": "Trip not found"})
+    if not meta.get("email"):
+        return respond(400, {"error": "This trip has no email address"})
+    if meta.get("status") != "ready":
+        return respond(409, {"error": f"Trip is {meta.get('status')}"})
+    start_worker(trip_id, "email")
+    return respond(202, {"tripId": trip_id, "status": "sending"})
 
 
 ROUTES = {
     "POST /trips": create_trip,
     "GET /trips/{id}": get_trip,
     "POST /trips/{id}/recheck": recheck,
+    "GET /trips/{id}/history": history,
+    "POST /trips/{id}/email": email_plan,
 }
 
 
