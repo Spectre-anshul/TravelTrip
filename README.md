@@ -1,4 +1,4 @@
-# TravelView Winter
+# TravelTrip
 
 Backend skeleton for the Winter Hacks build. Serverless on AWS: API Gateway, Lambda, DynamoDB, Bedrock,
 Amazon Location Service, EventBridge Scheduler, SES.
