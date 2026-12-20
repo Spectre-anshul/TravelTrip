@@ -43,12 +43,22 @@
             <label>Country<input name="country" required placeholder="Norway" autocomplete="off"></label>
             <label>Start date<input name="startDate" type="date" required></label>
             <label>Days<select name="days"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
-            <label>Budget (USD)<input name="budgetUsd" type="number" min="1" step="1" value="600" required></label>
+            <label><span>Budget <span class="opt" id="fxHint"></span></span>
+              <span class="money"><select name="currency" id="currency" aria-label="Currency"><option value="USD">USD</option></select><input name="budget" type="number" min="1" step="any" value="600" required aria-label="Budget amount"></span></label>
             <label><span>Email for updates <span class="opt">optional</span></span><input name="email" type="email" placeholder="you@example.com" autocomplete="email"></label>
             <label><span>Travelling from <span class="opt">optional</span></span><input name="fromCity" placeholder="Delhi" autocomplete="off"></label>
             <label><span>Home country <span class="opt">optional</span></span><input name="fromCountry" placeholder="India" autocomplete="off"></label>
           </div>
           <fieldset class="ichips" id="interests" aria-label="Interests"><legend>Interests</legend></fieldset>
+          <div class="must">
+            <label for="mustInput"><span>Must-visit places <span class="opt">optional · your dealbreakers, up to 5</span></span></label>
+            <div class="must-box">
+              <ul class="mchips" id="mustList" aria-live="polite"></ul>
+              <input id="mustInput" placeholder="Type a place and press Enter, e.g. Vigeland Park" maxlength="60" autocomplete="off">
+              <button type="button" class="must-add" id="mustAdd">Add</button>
+            </div>
+            <p class="must-note" id="mustNote">Before planning we look each one up on the map near your city. The plan keeps every place we find, even when the weather changes the rest. Anything we can't find is left out, and we tell you why.</p>
+          </div>
           <p class="form-hint">Keep the trip within the next 16 days so the forecast can see it. Add where you travel from and we also watch both ends of the journey on travel days. Emails only reach addresses verified in the Amazon SES sandbox.</p>
           <p class="form-error" id="formError" role="alert" hidden></p>
           <button class="btn" type="submit" id="submitBtn">Generate my trip</button>
@@ -58,6 +68,7 @@
             <div class="bar"><i></i></div>
             <h3 id="genTitle">Planning your trip</h3>
             <ol class="stages" id="stages">
+              <li data-stage="checking places">Finding your must-visit places on the map</li>
               <li data-stage="planning">Writing a weather-aware day plan</li>
               <li data-stage="geocoding">Checking every place against the geocoder</li>
               <li data-stage="photos">Finding photos on Wikipedia</li>
@@ -70,7 +81,7 @@
       </div>
       <footer class="strip">
         <span>TravelTrip · Plan · Watch · Adapt</span>
-        <span>Weather Open-Meteo · News GDELT · Photos Wikipedia · Maps OpenStreetMap</span>
+        <span>Weather Open-Meteo · News GDELT · Rates ExchangeRate-API · Photos Wikipedia · Maps OpenStreetMap</span>
       </footer>
     </section>
 

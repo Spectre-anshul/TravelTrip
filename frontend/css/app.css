@@ -309,3 +309,23 @@ em{font-style:normal;font-weight:600;letter-spacing:-.02em}
 .partners .lab{background:rgba(22,28,48,.5);border-color:rgba(255,255,255,.32);font-weight:500;box-shadow:0 6px 20px rgba(10,20,50,.25)}
 .partners .names{text-shadow:0 2px 4px rgba(0,0,0,.45),0 2px 18px rgba(40,10,40,.6)}
 .partners .names button small{display:block;width:fit-content;margin:6px auto 0;padding:2px 9px;border-radius:999px;background:rgba(22,28,48,.5);font-size:12px;text-shadow:none;opacity:1}
+
+/* budget with currency, must-visit places */
+.money{display:flex;gap:6px}
+.card .money select{width:96px;flex:none;padding:11px 8px}
+.card .money input{flex:1;min-width:0}
+.must{margin-top:16px}
+.must-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px;border-radius:16px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.9)}
+.must-box:focus-within{border-color:var(--lime);box-shadow:0 0 0 4px rgba(185,220,78,.35)}
+.mchips{display:contents;list-style:none;margin:0;padding:0}
+.mchips li{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:999px;background:var(--lime);color:var(--green-d);font-size:13px;font-weight:500}
+.mchips li button{border:0;background:rgba(0,0,0,.1);color:inherit;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:1}
+.card .must-box input{flex:1;min-width:180px;border:0;background:transparent;box-shadow:none;padding:6px 8px}
+.must-add{border:0;border-radius:999px;padding:7px 14px;background:var(--green-d,#2f4a0c);color:#fff;font:500 13px var(--font);cursor:pointer}
+.must-note{font-size:12px!important;color:rgba(255,255,255,.72)!important;text-align:left!important;margin:8px 0 0!important;max-width:none!important}
+.must-note.err{color:#ffd6d6!important}
+.mustres{margin:10px 0 0;padding:12px 14px;border-radius:14px;background:rgba(74,116,20,.08);font-size:13.5px}
+.mustres b{display:block;margin-bottom:4px}
+.mustres ul{margin:0;padding:0;list-style:none}
+.mustres li.no{color:#9a3b3b}
+.mustTag{color:#4a7414;font-weight:600}

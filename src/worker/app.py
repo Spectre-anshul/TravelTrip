@@ -6,6 +6,8 @@ Started asynchronously by the api Lambda or by EventBridge Scheduler with
 import json
 from datetime import datetime, timezone
 
+import legs
+import mustsee
 import photos
 import policy
 import recheck
@@ -49,13 +51,26 @@ SCHEMA_HINT = """{
 
 
 
-def build_prompt(meta):
-    interests = ", ".join(meta.get("interests") or []) or "general sightseeing"
+INTEREST_NOTES = {
+    "local life": "local life means everyday places locals use: neighbourhood markets, bakeries, cafes, food halls, "
+                  "public saunas or baths, parks, local transport rides; not only the famous sights",
+}
+
+
+def build_prompt(meta, musts=()):
+    picked = [i for i in (meta.get("interests") or [])]
+    interests = ", ".join(picked) or "general sightseeing"
+    notes = "".join(f"- {INTEREST_NOTES[i]}.\n" for i in picked if i in INTEREST_NOTES)
+    # musts hold geocoder names only (see mustsee.py), never the traveller's own text
+    must_rule = ("- The traveller must visit every place in this JSON list (names from a map service): "
+                 f"{json.dumps([m['name'] for m in musts], ensure_ascii=False)}. Use these exact names and put each "
+                 "on a day and time when it is open.\n") if musts else ""
     return (
         f"Plan a {meta['days']}-day trip to {meta['city']}, {meta['country']} "
         f"starting {meta['startDate']}. Total budget {meta['budgetUsd']} USD, "
         f"interests: {interests}.\n"
         "Rules:\n"
+        f"{notes}{must_rule}"
         "- 3 to 4 places per day, ordered by time, with realistic travel between them.\n"
         "- Balance indoor and outdoor places; put outdoor places in daylight hours.\n"
         "- destination.lat and destination.lon are the city centre.\n"
@@ -86,13 +101,17 @@ def validate_plan(plan):
     return plan
 
 
-def generate_valid_plan(meta):
-    prompt = build_prompt(meta)
+def generate_valid_plan(meta, musts=()):
+    prompt = build_prompt(meta, musts)
     last_error = None
     for attempt in range(2):
         text = call_model(SYSTEM_PROMPT, prompt if attempt == 0 else f"{prompt}\n\nYour previous reply was rejected: {last_error}. Fix it.", purpose="generate")
         try:
-            return validate_plan(extract_json(text))
+            plan = validate_plan(extract_json(text))
+            left_out = mustsee.missing(musts, plan)
+            if left_out and attempt == 0:  # one retry; after that mustsee.pin adds them itself
+                raise ValueError("the plan leaves out the must-visit places " + ", ".join(m["name"] for m in left_out))
+            return plan
         except (ValueError, json.JSONDecodeError) as exc:
             last_error = str(exc)[:200]
             print(f"plan rejected on attempt {attempt + 1}: {last_error}")
@@ -110,6 +129,10 @@ def geocode_places(plan):
     for day in plan["days"]:
         good = []
         for place in day["places"]:
+            if place.get("mustSee"):  # already placed by the geocoder in mustsee.verify
+                good.append(place)
+                kept += 1
+                continue
             if geocode_place(place, dest) is False:
                 dropped += 1
                 continue
@@ -140,14 +163,33 @@ def set_stage(pk, stage):
     TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET stage = :s", ExpressionAttributeValues={":s": stage})
 
 
+def check_must_sees(pk, meta):
+    """Geocode the traveller's must-visit places; store what was found and what was turned down, and why."""
+    typed = [str(t) for t in (meta.get("mustSee") or [])]
+    if not typed:
+        return []
+    set_stage(pk, "checking places")
+    centre = legs.locate(meta["city"], meta["country"])
+    if not centre:
+        found, rejected = [], [{"typed": t, "reason": f"could not find {meta['city']} on the map"} for t in typed]
+    else:
+        found, rejected = mustsee.verify(typed, meta["city"], meta["country"], centre)
+    TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET mustSeeFound = :f, mustSeeRejected = :r",
+                      ExpressionAttributeValues={":f": [{"typed": f["typed"], "name": f["name"]} for f in found],
+                                                 ":r": rejected})
+    return found
+
+
 def do_generate(trip_id):
     """Returns True when a plan was saved."""
     pk = f"TRIP#{trip_id}"
     meta = TABLE.get_item(Key={"pk": pk, "sk": "META"})["Item"]
     try:
+        musts = check_must_sees(pk, meta)
         set_stage(pk, "planning")
-        plan = generate_valid_plan(meta)
+        plan = generate_valid_plan(meta, musts)
         set_stage(pk, "geocoding")
+        plan = mustsee.pin(musts, plan)
         plan = geocode_places(plan)
         set_stage(pk, "photos")
         photos.add_photos([p for d in plan["days"] for p in d["places"]])

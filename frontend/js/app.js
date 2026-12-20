@@ -11,10 +11,10 @@
   const params = new URLSearchParams(location.search);
   const URL_SIM = (params.get('simulate') || '').toLowerCase();
 
-  const INTERESTS = ['museums', 'food', 'outdoors', 'history', 'architecture', 'sports', 'art', 'nightlife', 'shopping'];
+  const INTERESTS = ['museums', 'food', 'outdoors', 'history', 'architecture', 'sports', 'art', 'nightlife', 'shopping', 'local life'];
   const CAT_ICON = { landmark: '🏛️', food: '🍲', nature: '🌲', culture: '🎭', shopping: '🛍️', adventure: '⛷️', nightlife: '🌙' };
   const SEV = ['info', 'minor', 'disruptive', 'severe'];
-  const STAGES = ['planning', 'geocoding', 'photos', 'ready'];
+  const STAGES = ['checking places', 'planning', 'geocoding', 'photos', 'ready'];
   const DAY_COLORS = ['#4a7414', '#e0679d', '#2f6fb3', '#d9822b', '#7b4fa8'];
 
   /* ------------------------------------------------------------ page navigation */
@@ -73,18 +73,89 @@
 
   function fail(msg) { const e = $('#formError'); e.textContent = msg || ''; e.hidden = !msg; }
 
+  /* budget in any currency: the list and the live hint use ExchangeRate-API's open rates;
+     the server fetches the rate again itself, so what is stored never depends on the browser */
+  const fx = { rates: null };
+  let lastCur = 'USD';
+  const REGION_CUR = { IN: 'INR', GB: 'GBP', JP: 'JPY', CN: 'CNY', AU: 'AUD', CA: 'CAD', SG: 'SGD', AE: 'AED', CH: 'CHF',
+    NO: 'NOK', SE: 'SEK', DK: 'DKK', KR: 'KRW', BR: 'BRL', MX: 'MXN', ZA: 'ZAR', NZ: 'NZD', TH: 'THB', ID: 'IDR', TR: 'TRY',
+    DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', IE: 'EUR', AT: 'EUR', FI: 'EUR', PT: 'EUR', BE: 'EUR', GR: 'EUR' };
+  const curName = (() => { try { const d = new Intl.DisplayNames(['en'], { type: 'currency' }); return c => d.of(c); } catch (e) { return c => c; } })();
+  function moneyFmt(amount, cur) {
+    try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(amount); }
+    catch (e) { return cur + ' ' + Math.round(amount); }
+  }
+  window.TVMoney = (meta, usd) => {
+    const cur = (meta && meta.currency) || 'USD', rate = Number(meta && meta.fxRate) || 1;
+    return moneyFmt(Number(usd) * (cur === 'USD' ? 1 : rate), cur);
+  };
+  function fxHint() {
+    const cur = form.currency.value, amt = Number(form.budget.value), r = fx.rates && fx.rates[cur];
+    $('#fxHint').textContent = cur !== 'USD' && r && amt > 0 ? '≈ ' + moneyFmt(amt / r, 'USD') : '';
+  }
+  (async () => {
+    const sel = form.currency;
+    const region = ((navigator.language || '').split('-')[1] || '').toUpperCase();
+    let codes = ['USD', 'EUR', 'GBP', 'INR', 'JPY', 'AUD', 'CAD', 'CHF', 'CNY', 'SGD', 'AED', 'NOK', 'SEK'];
+    try {
+      const r = await fetch('https://open.er-api.com/v6/latest/USD');
+      const j = await r.json();
+      if (j.result === 'success') { fx.rates = j.rates; codes = Object.keys(j.rates).sort(); }
+    } catch (e) { /* keep the short list; the server still converts */ }
+    const want = REGION_CUR[region] && codes.includes(REGION_CUR[region]) ? REGION_CUR[region] : 'USD';
+    sel.replaceChildren(...codes.map(c => el('option', { value: c, title: curName(c) }, c)));
+    sel.value = want; lastCur = want;
+    if (want !== 'USD' && fx.rates) form.budget.value = String(Math.round(600 * fx.rates[want] / 10) * 10 || 600);
+    fxHint();
+  })();
+  form.currency.addEventListener('focus', () => { lastCur = form.currency.value; });
+  form.currency.addEventListener('change', () => {  // keep the same budget: 600 USD becomes about 55,600 INR
+    const r = fx.rates, to = form.currency.value, amt = Number(form.budget.value);
+    if (r && r[lastCur] && r[to] && amt > 0) {
+      const v = amt / r[lastCur] * r[to], step = v >= 1000 ? 100 : v >= 100 ? 10 : 1;
+      form.budget.value = String(Math.max(1, Math.round(v / step) * step));
+    }
+    lastCur = to; fxHint();
+  });
+  form.budget.addEventListener('input', fxHint);
+
+  /* must-visit places: a small chat-style list. The same character rule as the API; the worker then
+     checks each one on the map, and only the map's own name for the place ever reaches the model */
+  const PLACE_OK = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} '’.,&()-]{1,59}$/u;
+  const musts = [];
+  function mustNote(msg) { const n = $('#mustNote'); if (!n.dataset.base) n.dataset.base = n.textContent; n.textContent = msg || n.dataset.base; n.classList.toggle('err', !!msg); }
+  function drawMusts() {
+    $('#mustList').replaceChildren(...musts.map((m, i) => el('li', {}, m,
+      el('button', { type: 'button', 'aria-label': 'Remove ' + m, onclick: () => { musts.splice(i, 1); drawMusts(); mustNote(''); } }, '✕'))));
+    $('#mustInput').placeholder = musts.length ? (musts.length < 5 ? 'Add another' : 'That\'s 5, the most we plan around') : 'Type a place and press Enter, e.g. Vigeland Park';
+    $('#mustInput').disabled = musts.length >= 5;
+  }
+  function addMust() {
+    const inp = $('#mustInput'), v = inp.value.replace(/\s+/g, ' ').trim();
+    if (!v) return;
+    if (!PLACE_OK.test(v)) return mustNote('That doesn\'t look like a place name. Use letters, numbers and spaces, 2 to 60 characters.');
+    if (musts.some(m => m.toLowerCase() === v.toLowerCase())) return mustNote('Already on the list.');
+    if (musts.length >= 5) return mustNote('Up to 5 must-visit places.');
+    musts.push(v); inp.value = ''; mustNote(''); drawMusts();
+  }
+  $('#mustInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addMust(); } });
+  $('#mustAdd').addEventListener('click', addMust);
+
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); fail('');
     const f = new FormData(form);
     const body = {
       city: String(f.get('city')).trim(), country: String(f.get('country')).trim(),
-      startDate: String(f.get('startDate')), days: Number(f.get('days')), budgetUsd: Number(f.get('budgetUsd')),
+      startDate: String(f.get('startDate')), days: Number(f.get('days')), budget: Number(f.get('budget')),
+      currency: String(f.get('currency') || 'USD'), mustSee: musts.slice(),
       email: String(f.get('email') || '').trim(), interests: f.getAll('interest'),
       fromCity: String(f.get('fromCity') || '').trim(), fromCountry: String(f.get('fromCountry') || '').trim()
     };
     if (!body.city || !body.country) return fail('Please enter a city and a country.');
     if (!body.startDate) return fail('Pick a start date.');
-    if (!(body.budgetUsd > 0)) return fail('Budget must be above zero.');
+    if (!(body.budget > 0)) return fail('Budget must be above zero.');
+    if ($('#mustInput').value.trim()) addMust();
+    body.mustSee = musts.slice();
     const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Starting…';
     try {
       const r = await api('POST', '/trips', body);
@@ -196,7 +267,7 @@
     const spend = days.reduce((s, d) => s + d.places.reduce((a, p) => a + Number(p.costUsd || 0), 0), 0);
     $('#tripMeta').replaceChildren(
       fmtDate(days[0].date) + ' to ' + fmtDate(days[days.length - 1].date) + ' · ' + days.length + ' day' + (days.length > 1 ? 's' : '') +
-      ' · budget $' + Number(m.budgetUsd) + ' · planned entry costs about $' + Math.round(spend) +
+      ' · budget ' + budgetText(m) + ' · planned entry costs about ' + TVMoney(m, spend) +
       ((m.interests || []).length ? ' · ' + m.interests.join(', ') : '') + ' ',
       el('span', { class: 'vbadge' }, 'plan v' + t.plan.version)
     );
@@ -204,15 +275,32 @@
     const tk = (label, value, suf) => el('div', { class: 'ticket' }, el('small', {}, label), el('strong', {}, String(value), suf ? el('span', {}, suf) : null));
     $('#tripTickets').replaceChildren(
       tk('Days', days.length),
-      tk('Budget', '$' + Number(m.budgetUsd)),
+      tk('Budget', budgetText(m)),
       tk('Plan version', 'v' + t.plan.version),
       tk('Alerts of severity 2+', live));
+    renderMusts(m, plan);
     renderChecked();
     renderAlerts();
     renderChanges();
     renderWeather();
     renderDays();
     window.TVWorld && TVWorld.setTrip(t);
+  }
+
+  function budgetText(m) {
+    return m.currency && m.currency !== 'USD' && m.budget ? moneyFmt(Number(m.budget), m.currency) : '$' + Number(m.budgetUsd);
+  }
+
+  /* what the map made of the must-visit list: typed -> found, or why it was left out */
+  function renderMusts(m, plan) {
+    let box = $('#mustRes');
+    const found = m.mustSeeFound || [], no = m.mustSeeRejected || [];
+    if (!found.length && !no.length) { if (box) box.remove(); return; }
+    if (!box) { box = el('div', { class: 'mustres', id: 'mustRes' }); $('#tripMeta').after(box); }
+    const dayOf = name => { const i = plan.days.findIndex(d => d.places.some(p => p.mustSee && p.name === name)); return i < 0 ? '' : ' · day ' + (i + 1); };
+    box.replaceChildren(el('b', {}, 'Your must-visit places'), el('ul', {},
+      ...found.map(f => el('li', {}, '✓ ' + f.name + (!f.name.toLowerCase().includes(String(f.typed).toLowerCase()) ? ' (you typed “' + f.typed + '”)' : '') + dayOf(f.name))),
+      ...no.map(r => el('li', { class: 'no' }, '✕ ' + r.typed + ': ' + r.reason))));
   }
 
   function alertNode(a) {
@@ -340,7 +428,8 @@
         el('div', { class: 'meta' },
           p.category ? el('span', {}, p.category) : null,
           p.durationMin ? el('span', {}, p.durationMin + ' min') : null,
-          p.costUsd !== undefined ? el('span', {}, Number(p.costUsd) ? '$' + p.costUsd : 'free') : null,
+          p.mustSee ? el('span', { class: 'mustTag' }, '★ must-visit') : null,
+          p.costUsd != null ? el('span', {}, Number(p.costUsd) ? TVMoney(state.trip.meta, p.costUsd) : 'free') : null,
           el('span', { class: 'verified' + (p.verified === false ? ' no' : '') }, p.verified === false ? 'location unverified' : p.verified ? 'location verified' : '')),
         info.isNew ? el('div', { class: 'note moved' }, 'New in plan v' + state.trip.plan.version) : null,
         info.isMoved ? el('div', { class: 'note moved' }, 'Time changed in plan v' + state.trip.plan.version) : null,
@@ -385,7 +474,7 @@
     return el('div', { class: 'pop' },
       el('small', {}, label + ' · ' + fmtDate(date) + (p.startTime ? ' · ' + p.startTime : '')),
       el('b', {}, p.name),
-      el('div', { class: 'pop-meta' }, [p.category, p.durationMin ? p.durationMin + ' min' : '', p.indoor ? 'indoor' : 'outdoor', Number(p.costUsd) ? '$' + p.costUsd : 'free'].filter(Boolean).join(' · ')),
+      el('div', { class: 'pop-meta' }, [p.category, p.durationMin ? p.durationMin + ' min' : '', p.indoor ? 'indoor' : 'outdoor', p.costUsd == null ? '' : Number(p.costUsd) ? TVMoney(state.trip.meta, p.costUsd) : 'free'].filter(Boolean).join(' · ')),
       p.why ? el('p', {}, p.why) : null,
       l && i > 0 ? el('div', { class: 'pop-leg' }, l.straight ? '≈ ' + l.km.toFixed(1) + ' km from the previous stop' : fmtLeg(l) + ' from the previous stop') : null,
       el('a', { href: D.gmaps(p, city), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Google Maps ↗'));

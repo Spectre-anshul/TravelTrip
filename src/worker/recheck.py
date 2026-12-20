@@ -431,6 +431,8 @@ def run(trip_id, simulate=None):
                     allowed |= all_dates
                     removable.update(p["id"] for d in plan["days"] if d["date"] in all_dates for p in d["places"] if not p.get("indoor"))
             allowed &= all_dates
+            # a must-visit place is the traveller's dealbreaker: an alert can flag it but never swap it out
+            removable -= {p["id"] for d in plan["days"] for p in d["places"] if p.get("mustSee")}
             if allowed and removable:
                 try:
                     new_plan, swaps, dropped = replan(plan, meta, triggers, allowed, removable, version)

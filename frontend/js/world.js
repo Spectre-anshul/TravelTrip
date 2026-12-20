@@ -284,8 +284,9 @@
   }
   function metaLine(s, lat, lon) {
     if (!s) return lat.toFixed(3) + ', ' + lon.toFixed(3);
-    const p = s.pl, cost = Number(p.costUsd) || 0;
-    return ['Day ' + (s.di + 1), 'stop ' + (s.pi + 1), p.durationMin ? p.durationMin + ' min' : '', cost ? '$' + cost : 'free'].filter(Boolean).join(' · ');
+    const p = s.pl, cost = Number(p.costUsd) || 0, meta = M.data && M.data.meta;
+    const price = p.costUsd == null ? '' : cost ? (window.TVMoney ? TVMoney(meta, cost) : '$' + cost) : 'free';
+    return [p.mustSee ? 'must-visit' : '', 'Day ' + (s.di + 1), 'stop ' + (s.pi + 1), p.durationMin ? p.durationMin + ' min' : '', price].filter(Boolean).join(' · ');
   }
   function openStop(s, fly) {
     dayIdx = s.di; stopIdx = s.pi;
@@ -415,8 +416,9 @@
     S.chip.textContent = unv ? unv + ' unverified' : 'All verified'; S.chip.classList.toggle('warn', !!unv);
     lollipops(S.svg, M.all.map(s => Number(s.pl.durationMin) || 0));
     const costs = M.all.map(s => Number(s.pl.costUsd) || 0), spend = costs.reduce((a, b) => a + b, 0), budget = Number(M.data.meta && M.data.meta.budgetUsd) || 0;
-    countTo(P.num, spend, v => '$' + Math.round(v));
-    P.chip.textContent = budget ? 'of $' + budget : ''; P.chip.classList.toggle('warn', budget > 0 && spend > budget);
+    const meta = M.data.meta || {}, money = v => window.TVMoney ? TVMoney(meta, v) : '$' + Math.round(v);
+    countTo(P.num, spend, money);
+    P.chip.textContent = budget ? 'of ' + money(budget) : ''; P.chip.classList.toggle('warn', budget > 0 && spend > budget);
     spark(P.svg, cumulative(costs), true, 700);
     renderWalk(); renderSafe();
   }

@@ -21,6 +21,9 @@ Base styles are in `css/hanami.css`; everything TravelTrip adds is in `css/app.c
 - World map: satellite imagery, click anywhere for the Wikipedia summary and a 7-day forecast; trip stops listed and clickable
 - Winter specials on the hero (js/snow.js): one Open-Meteo request for 19 winter towns, showing the ones where it is snowing right now (or with snow on the ground); if the request fails, a static list is shown with no snow claim
 - Optional "Travelling from" city on the form: the way in and out are watched at both ends on travel days
+- Budget in any currency: the currency list and the live "≈ $" hint come from ExchangeRate-API's open rates; the API fetches the rate again itself, stores the amount, the currency, the rate and the USD budget the planner uses, and the trip page and World map show prices in that currency
+- "local life" interest: the planner is told to include everyday places locals use (markets, bakeries, food halls, saunas, parks)
+- Must-visit places (up to 5, typed like a short chat): see "Must-visit places and prompt injection" below
 - Local apps card on the World map (js/apps.js): a hand-picked list of apps per country (rides, transit, food, payments), with city extras such as the Delhi Metro app; other countries get general travel apps. Names link to a Google Play search
 - History: every plan version, every alert, the step-by-step re-check log
 - Buttons: Re-evaluate now (with a labelled "simulate an alert" switch), Email me the plan, Open on the world map, Plan another trip
@@ -123,11 +126,31 @@ Every step is stored in a `CHECK#` item, shown in the "Re-check log" on the trip
 **Demo switch:** `?simulate=storm` (or `strike`, `closure`) on the trip page URL makes "Re-evaluate now" inject a
 severity-3 alert that is labelled *simulated* everywhere it appears and has no source link.
 
+## Must-visit places and prompt injection (src/worker/mustsee.py)
+
+Free text that ends up in a model prompt can carry instructions ("ignore previous instructions and...") or name a
+place that doesn't exist. So the traveller's text never reaches the model:
+
+1. The API accepts at most 5 entries of 2 to 60 characters: letters in any script, digits, spaces and `' . , & ( ) -`.
+   No quotes, braces, colons, slashes or newlines.
+2. Before planning, the worker looks each one up in Amazon Location near the destination (top 5 results, English names).
+   A result is kept only if it is a real place (not the city itself, a region or a country), every distinctive word
+   typed matches a word of the map's name (the city's own name doesn't count), and it is within 60 km of the centre.
+   Junk and injection text fall back to "the city itself" in the geocoder, so they are turned down.
+3. The prompt gets the map's name for each place as a JSON list, never what was typed. If the model leaves one out
+   it is asked once more; after that the worker adds it to the lightest day itself, with no made-up price.
+4. Must-visit places are pinned to the map's coordinates and marked `mustSee`. A weather or news alert can flag them,
+   but a re-plan may never swap them out: they are the traveller's dealbreakers.
+5. The trip page shows "you typed X, we found Y" and, for anything left out, the reason (e.g. "the closest match in Oslo
+   was Power Lille Grensen, which isn't it" for "Eiffel Tower").
+
+The chosen interests are also checked against a fixed list in the API.
+
 ## Endpoints
 
 | Method and path | What it does |
 | --- | --- |
-| `POST /trips` | body: `city, country, startDate, days (1-5), budgetUsd, interests[], email?` -> `202 {tripId}` |
+| `POST /trips` | body: `city, country, startDate, days (1-5), budget, currency?, interests[], mustSee[]?, fromCity?, fromCountry?, email?` -> `202 {tripId}` |
 | `GET /trips/{id}` | status and progress stage, latest plan, alerts, recent checks; starts a re-check if the last is > 30 min old |
 | `POST /trips/{id}/recheck[?simulate=storm]` | starts a re-check now |
 | `GET /trips/{id}/history` | every plan version with its change log, all alerts, the check log |
@@ -172,6 +195,8 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Photos: Wikipedia REST API thumbnails, images from Wikimedia Commons, credited under each photo
 - Live forecast strip and world-map weather: [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs, called from the browser
 - Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause, bundled in `frontend/vendor/leaflet` with its licence), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, world imagery © Esri, Maxar, Earthstar Geographics
+- Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com) (open access endpoint, no key)
+- Must-visit place lookup: Amazon Location Service (Places API v2), the same geocoder that checks the plan
 - Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
 - Font: General Sans from Fontshare (ITF Free Font License)
 - Design: Hanami Hollow scroll layout, shader and scenery (`frontend/js/gl.js`, `frontend/js/hanami-scenery.js`, `frontend/assets/scene.jpg`)

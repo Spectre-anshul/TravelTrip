@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+import urllib.request
 import uuid
 from decimal import Decimal
 
@@ -20,6 +21,26 @@ WORKER_NAME = os.environ["WORKER_NAME"]
 STALE_SECONDS = 30 * 60
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+INTERESTS = {"museums", "food", "outdoors", "history", "architecture", "sports", "art", "nightlife", "shopping",
+             "local life"}
+# a place name: letters in any script, digits, spaces and a little punctuation. No quotes, braces, colons,
+# slashes or newlines, so it reads as a name and not as an instruction. mustsee.py then checks it on the map.
+PLACE_RE = re.compile(r"^[^\W_][\w '’.,&()-]{1,59}$")
+CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
+FX_URL = "https://open.er-api.com/v6/latest/USD"  # ExchangeRate-API open access, no key, updated daily
+_fx = {"at": 0, "rates": {}}
+
+
+def usd_rates():
+    """Units of each currency per 1 USD, cached for an hour in the warm Lambda."""
+    if time.time() - _fx["at"] > 3600 or not _fx["rates"]:
+        req = urllib.request.Request(FX_URL, headers={"User-Agent": "TravelTrip/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            data = json.loads(r.read())
+        if data.get("result") != "success":
+            raise ValueError("exchange rates unavailable")
+        _fx.update(at=time.time(), rates=data["rates"])
+    return _fx["rates"]
 
 
 class Encoder(json.JSONEncoder):
@@ -71,22 +92,45 @@ def create_trip(event):
     interests = body.get("interests", [])
     if isinstance(interests, str):
         interests = [s.strip() for s in interests.split(",") if s.strip()]
+    interests = [i for i in dict.fromkeys(str(x).strip().lower() for x in interests) if i in INTERESTS]
+    must_see = body.get("mustSee") or []
+    if not isinstance(must_see, list):
+        must_see = []
+    must_see = list(dict.fromkeys(" ".join(str(m).split()) for m in must_see if str(m).strip()))
+    currency = str(body.get("currency") or "USD").strip().upper()
 
     try:
         days = int(body.get("days", 0))
-        budget = float(body.get("budgetUsd", 0))
+        amount = float(body.get("budget", body.get("budgetUsd", 0)))
     except (TypeError, ValueError):
-        return respond(400, {"error": "days and budgetUsd must be numbers"})
+        return respond(400, {"error": "days and budget must be numbers"})
 
     problems = []
+    if len(must_see) > 5:
+        problems.append("add at most 5 must-visit places")
+    bad = [m for m in must_see if not PLACE_RE.fullmatch(m)]
+    if bad:
+        problems.append(f"{bad[0][:40]!r} doesn't look like a place name: use letters, numbers and spaces, up to 60 characters")
+    rate = 1.0
+    if not CURRENCY_RE.match(currency):
+        problems.append("currency must be a 3-letter code like USD or INR")
+    elif currency != "USD":
+        try:
+            rate = float(usd_rates()[currency])
+        except KeyError:
+            problems.append(f"we have no exchange rate for {currency}")
+        except Exception as exc:
+            print(f"fx lookup failed: {exc!r}")
+            return respond(503, {"error": "Could not fetch exchange rates right now, try again or use USD"})
+    budget = amount / rate if rate > 0 else 0
     if not city or not country:
         problems.append("city and country are required")
     if not DATE_RE.match(start_date):
         problems.append("startDate must be YYYY-MM-DD")
     if not 1 <= days <= 5:
         problems.append("days must be between 1 and 5")
-    if budget <= 0:
-        problems.append("budgetUsd must be positive")
+    if amount <= 0:
+        problems.append("budget must be positive")
     if email and not EMAIL_RE.match(email):
         problems.append("email looks invalid")
     if from_country and not from_city:
@@ -104,8 +148,12 @@ def create_trip(event):
             "country": country,
             "startDate": start_date,
             "days": days,
-            "budgetUsd": Decimal(str(budget)),
-            "interests": [str(i)[:40] for i in interests][:8],
+            "budgetUsd": Decimal(str(round(budget, 2))),
+            "budget": Decimal(str(round(amount, 2))),
+            "currency": currency,
+            "fxRate": Decimal(str(round(rate, 6))),  # units of currency per USD when the trip was made
+            "interests": interests,
+            **({"mustSee": must_see} if must_see else {}),
             "email": email,
             **({"fromCity": from_city, "fromCountry": from_country} if from_city else {}),
             "status": "generating",
