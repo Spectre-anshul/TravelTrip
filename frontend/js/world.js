@@ -517,7 +517,7 @@
     ((news && news.headlines) || []).forEach(h => rows.push([h.url, el('div', { class: 'frow f-news' },
       el('span', { class: 'wav nws' }, 'N'),
       el('div', { class: 'ft' }, el('b', {}, link(h.url, h.title)), el('small', {}, [domain(h.url), when && 'checked ' + when].filter(Boolean).join(' · '))))]));
-    if (!rows.length) { feedKeys = []; list.replaceChildren(el('p', { class: 'wempty' }, 'No alerts or headlines yet. The next check fills this in.')); return; }
+    if (!rows.length) { feedKeys = []; list.replaceChildren(el('p', { class: 'wempty' }, 'No alerts, and no recent news that names ' + M.city + '. The next check looks again.')); return; }
     const old = feedKeys ? new Set(feedKeys) : null;
     feedKeys = rows.map(r => r[0]);
     list.replaceChildren(...rows.map(r => r[1]));

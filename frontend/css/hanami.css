@@ -1,7 +1,7 @@
 /* Hanami Hollow design (scroll story, living photo, petals, tickets, canopy, steps, twilight card). Only the image path changed. */
 :root{
   --ink:#16120f; --muted:#5d5852; --lime:#b9dc4e; --lime-d:#9cc236; --green:#4a7414; --green-d:#34520d;
-  --pink:#e0679d; --font:'Inter Tight',system-ui,sans-serif; --serif:'Instrument Serif',Georgia,serif;
+  --pink:#e0679d; --font:'General Sans',system-ui,sans-serif; --serif:'General Sans',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:#fff}

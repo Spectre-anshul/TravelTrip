@@ -272,3 +272,4 @@ body.world-open{overflow:hidden}
 .world .wfeed::-webkit-scrollbar,.world .wdet::-webkit-scrollbar{width:6px}
 .world .wfeed::-webkit-scrollbar-thumb,.world .wdet::-webkit-scrollbar-thumb{background:rgba(233,243,201,.28);border-radius:3px}
 .world .wfeed::-webkit-scrollbar-track,.world .wdet::-webkit-scrollbar-track{background:transparent}
+.world .wttl,.world .wword{font-style:normal;font-weight:600;letter-spacing:-.02em}

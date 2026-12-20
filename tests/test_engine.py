@@ -128,9 +128,21 @@ class Merge(unittest.TestCase):
 class News(unittest.TestCase):
     def test_query(self):
         q = news.build_query("Oslo", "Norway")
-        self.assertTrue(q.startswith("(Oslo OR Norway) (strike OR"))
-        self.assertTrue(news.build_query("Salt Lake City", "USA").startswith('("Salt Lake City" OR USA)'))
+        self.assertTrue(q.startswith("Oslo (strike OR"))
+        self.assertNotIn("Norway", q)
+        self.assertTrue(news.build_query("Salt Lake City", "USA").startswith('"Salt Lake City" (strike OR'))
         self.assertTrue(q.endswith("sourcelang:english"))
+
+    def test_about_place_keeps_city_headlines_only(self):
+        arts = [
+            {"title": "Kyoto temples close early as snow falls"},
+            {"title": "The Interesting Allure of Vancouver Listening Bars"},
+            {"title": "Japan raises alert level"},
+            {"title": "Kyotoism is a made-up word"},
+            {"title": "Tromso flights cancelled"},
+        ]
+        self.assertEqual([a["title"] for a in news.about_place(arts, "Kyoto")], ["Kyoto temples close early as snow falls"])
+        self.assertEqual(len(news.about_place(arts, "Tromsø")), 1)
 
     def test_clean_dedupes_and_filters(self):
         arts = [

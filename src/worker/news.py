@@ -1,7 +1,11 @@
-"""News check: GDELT DOC API, one request per ~6 seconds account-wide, cached 30 minutes per city."""
+"""News check: GDELT DOC API, one request per ~6 seconds account-wide, cached 30 minutes per city.
+
+Only headlines that name the trip's city in the title are kept, so the feed is about that place.
+"""
 import json
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -9,7 +13,8 @@ import urllib.request
 from core import TABLE, log, now_ts
 
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
-TERMS = ["strike", "protest", "closure", "storm", "avalanche", "attack", "outbreak", "airport"]
+TERMS = ["strike", "protest", "closure", "closed", "storm", "flood", "snow", "earthquake", "avalanche", "attack",
+         "outbreak", "airport", "flights", "train", "transit", "weather", "festival", "tourists"]
 CACHE_SECONDS = 30 * 60
 MIN_GAP_MS = 6000
 MAX_ARTICLES = 25
@@ -22,11 +27,23 @@ def _term(name):
 
 
 def build_query(city, country):
-    if country and country.strip().lower() != city.strip().lower():
-        where = f"({_term(city)} OR {_term(country)})"
-    else:
-        where = _term(city)
-    return f"{where} ({' OR '.join(TERMS)}) sourcelang:english"
+    """City only: a country-wide query let in stories that merely mention the country somewhere."""
+    return f"{_term(city)} ({' OR '.join(TERMS)}) sourcelang:english"
+
+
+def _fold(text):
+    """Lower case without accents, so "Tromsø" matches "Tromso"."""
+    text = unicodedata.normalize("NFKD", text.replace("ø", "o").replace("Ø", "O")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def about_place(articles, city):
+    """Keep only headlines whose title names the city (GDELT matches the whole article text)."""
+    name = _fold(city)
+    if not name:
+        return []
+    pattern = re.compile(rf"(^| ){re.escape(name)}( |$)")
+    return [a for a in articles if pattern.search(_fold(a.get("title", "")))]
 
 
 def gdelt_url(query):
@@ -110,7 +127,7 @@ def fetch(city, country):
     key = {"pk": f"NEWS#{city.strip().lower()}|{country.strip().lower()}", "sk": "CACHE"}
     cached = TABLE.get_item(Key=key).get("Item")
     if cached and now_ts() - int(cached.get("fetchedAt", 0)) < CACHE_SECONDS:
-        return {"status": "cache", "query": query, "articles": cached.get("articles", []), "fetchedAt": int(cached["fetchedAt"])}
+        return {"status": "cache", "query": query, "articles": about_place(cached.get("articles", []), city), "fetchedAt": int(cached["fetchedAt"])}
 
     payload = None
     for _attempt in range(2):
@@ -121,9 +138,9 @@ def fetch(city, country):
             break  # only a throttled reply is worth one retry
     if payload is None or payload is THROTTLED:
         if cached:
-            return {"status": "stale-cache", "query": query, "articles": cached.get("articles", []), "fetchedAt": int(cached["fetchedAt"])}
+            return {"status": "stale-cache", "query": query, "articles": about_place(cached.get("articles", []), city), "fetchedAt": int(cached["fetchedAt"])}
         return {"status": "unavailable", "query": query, "articles": [], "fetchedAt": None}
 
-    articles = clean(payload.get("articles") or [])
+    articles = about_place(clean(payload.get("articles") or []), city)
     TABLE.put_item(Item={**key, "articles": articles, "fetchedAt": now_ts(), "query": query})
     return {"status": "fresh", "query": query, "articles": articles, "fetchedAt": now_ts()}
