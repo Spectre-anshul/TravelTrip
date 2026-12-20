@@ -6,6 +6,21 @@ swaps only the affected stops and emails the revised plan with a source link for
 
 Live demo: https://main.d38bf82ubn3k3z.amplifyapp.com (no sign-up)
 
+## Frontend (frontend/)
+
+Plain HTML, CSS and JavaScript, no build step. `js/scenery.js` draws the animated winter scenes on canvas (no images or
+video). `js/app.js` drives the form, the real generation stages, the trip page and polling. `js/world.js` is the
+full-screen satellite map.
+
+- Trip form, then the stages the worker reports (planning, geocoding, photos, first check)
+- Alert banner (top three, simulated alerts labelled), "What changed" with a reason and source per change
+- Live forecast strip for the trip days, flagged with the same thresholds as the backend rules
+- Day cards: photo with credit, indoor or outdoor, time, cost, winter note, local tip, walking time from the previous stop, Google Maps link
+- Route map: this day or all days, numbered pins coloured by day, popups, walking route from OSRM, a dashed straight line when no route is found; only geocoder-confirmed places are plotted
+- World map: click anywhere for the Wikipedia summary and a 7-day Open-Meteo forecast; trip stops listed and clickable
+- History: every plan version, every alert, and the step-by-step re-check log
+- Buttons: Re-evaluate now (with a labelled "simulate an alert" switch for the demo), Email me the plan, Plan another trip
+
 ## Architecture
 
 ```
@@ -86,7 +101,7 @@ python scripts/deploy_frontend.py                                        # publi
 ```
 
 Parameters: `ModelId`, `BedrockRegion`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
-(used for the link in emails). Put the deployed `ApiUrl` in `frontend/config.js`.
+(used for the link in emails). Put the deployed `ApiUrl` in `frontend/js/config.js`.
 
 ## Test
 
@@ -101,8 +116,10 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 - News: [The GDELT Project](https://www.gdeltproject.org/) DOC 2.0 API
 - Photos: Wikipedia REST API thumbnails, images from Wikimedia Commons, credited under each photo
-- Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
-- Fonts: Fraunces and Inter from Google Fonts (SIL Open Font License)
+- Live forecast strip and world-map weather: [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs, called from the browser
+- Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause, bundled in `frontend/vendor/leaflet` with its licence), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, world imagery © Esri, Maxar, Earthstar Geographics
+- Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
+- Fonts: Inter and Instrument Serif from Google Fonts (SIL Open Font License)
 - AWS SDK for Python (boto3), AWS SAM
 
 ## Notes
