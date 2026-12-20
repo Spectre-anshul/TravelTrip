@@ -4,7 +4,7 @@ Winter trip plans that re-check themselves. You enter a destination, dates, budg
 days, then keeps re-reading the weather forecast and local news. When a storm, strike or closure affects the trip, it
 swaps only the affected stops and emails the revised plan with a source link for every change.
 
-Live demo: https://main.d38bf82ubn3k3z.amplifyapp.com (no sign-up)
+Live demo: https://main.d3r2odoprsw334.amplifyapp.com (no sign-up)
 
 ## Frontend (frontend/)
 
@@ -109,7 +109,7 @@ sam deploy --guided --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM   # later
 python scripts/deploy_frontend.py                                        # publishes frontend/ to Amplify
 ```
 
-Parameters: `ModelId` (default `gemini-3.5-flash`), `GeminiKeyParam`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
+Parameters: `ModelId` (default `gemini-3.5-flash-lite`, falling back to `gemini-3.1-flash-lite` and `gemini-3.5-flash` when a model is out of free-tier quota), `GeminiKeyParam`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
 (used for the link in emails). Put the deployed `ApiUrl` in `frontend/js/config.js`.
 
 ## Test

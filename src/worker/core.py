@@ -9,7 +9,9 @@ import boto3
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 # Model calls go through Strands Agents (AWS open source) with Google Gemini as the provider.
-MODEL_ID = os.environ.get("MODEL_ID", "gemini-3.5-flash")
+MODEL_ID = os.environ.get("MODEL_ID", "gemini-3.5-flash-lite")
+# Tried in order when a model is out of quota (the Gemini free tier has small per-model daily limits).
+FALLBACK_MODELS = [m for m in os.environ.get("FALLBACK_MODELS", "gemini-3.1-flash-lite,gemini-3.5-flash").split(",") if m and m != MODEL_ID]
 # The API key lives in SSM Parameter Store as a SecureString, never in code or template parameters.
 KEY_PARAM = os.environ.get("GEMINI_KEY_PARAM", "/traveltrip/gemini-api-key")
 
@@ -43,8 +45,16 @@ def log(event, **fields):
     print(json.dumps({"event": event, **fields}, default=str))
 
 
+def _out_of_quota(exc):
+    text = f"{type(exc).__name__} {exc}"
+    return "Throttled" in text or "RESOURCE_EXHAUSTED" in text or "429" in text
+
+
 def call_model(system, user_text, purpose, max_tokens=8000, temperature=0.4):
-    """One stateless Strands agent turn: system prompt + one user message -> reply text (JSON)."""
+    """One stateless Strands agent turn: system prompt + one user message -> reply text (JSON).
+
+    Starts with MODEL_ID and moves to the next model in FALLBACK_MODELS only when a model is out of quota.
+    """
     t0 = time.time()
     # imported here so the unit tests and the other modules do not need the SDK
     from strands import Agent
@@ -52,26 +62,35 @@ def call_model(system, user_text, purpose, max_tokens=8000, temperature=0.4):
 
     key = api_key()
     log("model_ready", purpose=purpose, setupMs=int((time.time() - t0) * 1000))
-    params = {"temperature": temperature, "max_output_tokens": max_tokens, "response_mime_type": "application/json"}
-    if MODEL_ID.startswith("gemini-3"):
-        params["thinking_config"] = {"thinking_level": "low"}  # plain JSON tasks: keep hidden reasoning short
-    # a hung connection must fail fast instead of eating the whole Lambda timeout
-    model = GeminiModel(client_args={"api_key": key, "http_options": {"timeout": 120_000}}, model_id=MODEL_ID, params=params)
-    agent = Agent(model=model, system_prompt=system, callback_handler=None)
-    started = time.time()
-    result = agent(user_text)
-    usage = result.metrics.accumulated_usage or {}
-    log(
-        "model_call",
-        via="strands-agents",
-        provider="gemini",
-        purpose=purpose,
-        model=MODEL_ID,
-        inputTokens=usage.get("inputTokens"),
-        outputTokens=usage.get("outputTokens"),
-        latencyMs=int((time.time() - started) * 1000),
-    )
-    return str(result).strip()
+    models = [MODEL_ID] + FALLBACK_MODELS
+    for i, model_id in enumerate(models):
+        params = {"temperature": temperature, "max_output_tokens": max_tokens, "response_mime_type": "application/json"}
+        if model_id.startswith("gemini-3") and "lite" not in model_id:
+            params["thinking_config"] = {"thinking_level": "low"}  # plain JSON tasks: keep hidden reasoning short
+        # a hung connection must fail fast instead of eating the whole Lambda timeout
+        model = GeminiModel(client_args={"api_key": key, "http_options": {"timeout": 120_000}}, model_id=model_id, params=params)
+        # no built-in retry: a daily quota does not come back after a few seconds; the next model is tried instead
+        agent = Agent(model=model, system_prompt=system, callback_handler=None, retry_strategy=None)
+        started = time.time()
+        try:
+            result = agent(user_text)
+        except Exception as exc:
+            if i + 1 < len(models) and _out_of_quota(exc):
+                log("model_fallback", purpose=purpose, model=model_id, next=models[i + 1], error=repr(exc)[:160])
+                continue
+            raise
+        usage = result.metrics.accumulated_usage or {}
+        log(
+            "model_call",
+            via="strands-agents",
+            provider="gemini",
+            purpose=purpose,
+            model=model_id,
+            inputTokens=usage.get("inputTokens"),
+            outputTokens=usage.get("outputTokens"),
+            latencyMs=int((time.time() - started) * 1000),
+        )
+        return str(result).strip()
 
 
 def extract_json(text):
