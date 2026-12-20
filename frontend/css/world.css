@@ -138,6 +138,16 @@
 .world #wDay{left:calc(var(--u)*27);top:calc(var(--u)*450);width:calc(var(--u)*470);height:calc(var(--u)*150);padding:calc(var(--u)*17) calc(var(--u)*24)}
 .world #wFeed{left:calc(var(--u)*27);top:calc(var(--u)*612);width:calc(var(--u)*470);height:calc(var(--u)*252);padding:calc(var(--u)*17) calc(var(--u)*24);display:flex;flex-direction:column}
 .world #wMix{left:calc(var(--u)*512);bottom:calc(var(--u)*36);width:calc(var(--u)*340);height:calc(var(--u)*278);padding:calc(var(--u)*17) calc(var(--u)*23)}
+.world #wApps{right:calc(var(--u)*92);top:calc(var(--u)*86);width:calc(var(--u)*290);max-height:calc(var(--u)*350);padding:calc(var(--u)*15) calc(var(--u)*18);display:flex;flex-direction:column}
+.world .wapps{list-style:none;margin:calc(var(--u)*8) 0 0;padding:0;overflow:auto;min-height:0;scrollbar-width:thin}
+.world .wapps li{display:flex;gap:calc(var(--u)*10);align-items:center;padding:calc(var(--u)*6) 0;border-bottom:1px solid rgba(233,243,201,.08)}
+.world .wapps li:last-child{border-bottom:0}
+.world .wapps .wav{width:calc(var(--u)*32);height:calc(var(--u)*32);min-width:28px;min-height:28px;font-size:max(11px,calc(var(--u)*12))}
+.world .wapps .at{flex:1;min-width:0}
+.world .wapps b{display:block;font-size:max(12px,calc(var(--u)*13.5));font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world .wapps b a{text-decoration:none}.world .wapps b a:hover{text-decoration:underline}
+.world .wapps small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:max(11px,calc(var(--u)*12));line-height:1.3;color:var(--w-muted);overflow:hidden}
+.world .wapps .wchip{background:rgba(233,243,201,.12);color:var(--w-text);font-weight:500}
 .world #wFc{right:calc(var(--u)*23);bottom:calc(var(--u)*36);width:calc(var(--u)*550);height:calc(var(--u)*278);padding:calc(var(--u)*17) calc(var(--u)*22)}
 
 /* overview tiles */
@@ -217,7 +227,7 @@
 .world #wFc.hl{box-shadow:0 0 0 1.5px var(--w-accent),0 calc(var(--u)*18) calc(var(--u)*40) rgba(4,8,2,.38)}
 
 /* modes */
-.world[data-mode=explore] #wOv,.world[data-mode=explore] #wDay,.world[data-mode=explore] #wMix,.world[data-mode=explore] #wFeed{opacity:0;visibility:hidden;transform:translateY(10px)}
+.world[data-mode=explore] #wOv,.world[data-mode=explore] #wDay,.world[data-mode=explore] #wMix,.world[data-mode=explore] #wFeed,.world[data-mode=explore] #wApps{opacity:0;visibility:hidden;transform:translateY(10px)}
 .world .wcard{transition:opacity .3s var(--w-ease),transform .3s var(--w-ease),visibility 0s}
 .world.no-labels .leaflet-tile-pane .wlabels{display:none}
 
@@ -242,7 +252,8 @@
   .world .wmk .mpill{height:28px;font-size:12px}
   .world .wcards{display:flex;flex-direction:column;gap:12px;padding:12px 12px 28px}
   .world .wcard{position:relative!important;inset:auto!important;width:auto!important;height:auto!important;padding:14px!important}
-  .world #wOv{order:1}.world #wDay{order:2}.world #wFc{order:3}.world #wMix{order:4}.world #wFeed{order:5}
+  .world #wOv{order:1}.world #wDay{order:2}.world #wFc{order:3}.world #wMix{order:4}.world #wFeed{order:5}.world #wApps{order:6}
+  .world .wapps{overflow:visible}
   .world .wtiles{grid-template-rows:132px 126px}
   .world .wtiles .wchip{transform:scale(.92);transform-origin:right center}
   .world #wFc .chart{position:relative;inset:auto;height:210px;margin-top:12px;grid-template-columns:34px 1fr}

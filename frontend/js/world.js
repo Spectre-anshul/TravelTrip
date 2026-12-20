@@ -218,7 +218,7 @@
 
   function pads() {
     const u = unit();
-    return narrow.matches ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, 110] } : { paddingTopLeft: [560 * u, 150 * u], paddingBottomRight: [330 * u, 340 * u] };
+    return narrow.matches ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, 110] } : { paddingTopLeft: [560 * u, 150 * u], paddingBottomRight: [400 * u, 340 * u] };
   }
   function flyTo(pts, maxZoom) {
     if (!ready || !pts.length) return;
@@ -373,7 +373,20 @@
   }
 
   // -------- header, overview tiles
+  function renderApps() {
+    const list = $('#wAppsList'), sub = $('#wAppsSub');
+    if (!M || !window.TVApps) { sub.textContent = 'Plan a trip to see apps worth installing.'; list.replaceChildren(); return; }
+    const r = TVApps(M.city, M.country, 8);
+    sub.textContent = r.general ? 'General travel apps for ' + M.city : 'Worth installing for ' + M.city;
+    list.replaceChildren(...r.apps.map(a => el('li', {},
+      el('span', { class: 'wav nws' }, a.name.replace(/[^A-Za-zÀ-ÿ0-9]/g, '').slice(0, 2)),
+      el('div', { class: 'at' },
+        el('b', {}, link('https://play.google.com/store/search?q=' + encodeURIComponent(a.name) + '&c=apps', a.name)),
+        el('small', {}, a.what)),
+      el('span', { class: 'wchip' }, a.tag))));
+  }
   function renderCards() {
+    renderApps();
     const has = !!M, busy = has && !!M.data.refreshing;
     $('#wRecheck').hidden = !has;
     $('#wRecheck').classList.toggle('busy', busy);

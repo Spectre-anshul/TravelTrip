@@ -19,6 +19,8 @@ Base styles are in `css/hanami.css`; everything TravelTrip adds is in `css/app.c
 - Day cards: photo with credit, indoor or outdoor, time, cost, winter note, local tip, walking time from the previous stop, Google Maps link
 - Route map: this day or all days, pins coloured by day, popups, OSRM walking route, dashed line when no route is found; only geocoder-confirmed places are plotted
 - World map: satellite imagery, click anywhere for the Wikipedia summary and a 7-day forecast; trip stops listed and clickable
+- Winter specials on the hero (js/snow.js): one Open-Meteo request for 19 winter towns, showing the ones where it is snowing right now (or with snow on the ground); if the request fails, a static list is shown with no snow claim
+- Local apps card on the World map (js/apps.js): a hand-picked list of apps per country (rides, transit, food, payments), with city extras such as the Delhi Metro app; other countries get general travel apps. Names link to a Google Play search
 - History: every plan version, every alert, the step-by-step re-check log
 - Buttons: Re-evaluate now (with a labelled "simulate an alert" switch), Email me the plan, Open on the world map, Plan another trip
 

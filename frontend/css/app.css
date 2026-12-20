@@ -288,9 +288,10 @@ body.past-story #petals{opacity:.45}
 .brand{font-family:'General Sans',var(--font);font-size:17px;font-weight:500;letter-spacing:-.01em}
 .brand b{font-weight:700}
 .hero-text h1{font-family:'General Sans',var(--font);font-style:normal;font-weight:600;font-size:clamp(2.6rem,min(7vw,13vh),7.2rem);line-height:.98;letter-spacing:-.04em}
-.hero-brand{font-family:'General Sans',var(--font);font-size:clamp(20px,2.2vw,30px);font-weight:500;letter-spacing:-.01em;color:#fff;margin-bottom:14px;text-shadow:0 2px 18px rgba(20,30,10,.35)}
-.hero-brand b{font-weight:700;color:#ffd6e6}
 /* one typeface: General Sans everywhere. Headings that were italic serif become upright semibold. */
 em{font-style:normal;font-weight:600;letter-spacing:-.02em}
 .progress h3,.changes-card h4,.wx-head h4,.day-theme,.pop b{font-style:normal;font-weight:600;letter-spacing:-.02em}
 .partners .names,.press .w1,.press .w5{font-style:normal;font-weight:500;letter-spacing:-.01em}
+.partners .names button{font-family:var(--font);font-style:normal}
+.partners .names button small{display:block;margin-top:4px;font-size:12px;font-weight:500;letter-spacing:0;opacity:.9}
+@media (max-width:760px){.partners .names{gap:16px;flex-wrap:wrap}.partners .names button:nth-child(n+4){display:none}}

@@ -122,7 +122,6 @@
       </div>
       <div class="hero-text" id="heroText">
         <div class="hero-in">
-          <div class="hero-brand">Travel<b>Trip</b></div>
           <span class="chip"><b>Live</b> Re-checks the weather and the news every day</span>
           <h1>Trips That Quietly<br>Re-plan Themselves</h1>
           <p>Build an itinerary in seconds. When the forecast or the headlines change, TravelTrip moves only what has to move, and tells you why.</p>
@@ -130,9 +129,9 @@
         </div>
       </div>
       <div class="partners" id="partners">
-        <span class="lab">Try a destination</span>
-        <div class="names">
-          <button type="button" data-dest="Oslo|Norway">Oslo</button><button type="button" data-dest="Kyoto|Japan">Kyoto</button><button type="button" data-dest="Lisbon|Portugal">Lisbon</button><button type="button" data-dest="New York|United States">New York</button><button type="button" data-dest="Cape Town|South Africa">Cape Town</button>
+        <span class="lab" id="snowLab">Winter specials</span>
+        <div class="names" id="snowNames">
+          <button type="button" data-dest="Tromsø|Norway">Tromsø</button><button type="button" data-dest="Sapporo|Japan">Sapporo</button><button type="button" data-dest="Zermatt|Switzerland">Zermatt</button><button type="button" data-dest="Quebec City|Canada">Quebec City</button><button type="button" data-dest="Gulmarg|India">Gulmarg</button>
         </div>
       </div>
     </section>
@@ -310,6 +309,11 @@
       <div class="mixrow"><div class="donut"><svg viewBox="0 0 184 184" id="wDonut"></svg><div class="dc"><b data-num id="wMixN">—</b><small>places</small></div></div><ul class="legend" id="wMixLegend"></ul></div>
     </section>
 
+    <section class="wcard rv" id="wApps" aria-label="Local apps">
+      <div class="whead"><div><h3 class="wttl">Local apps</h3><p class="wsub" id="wAppsSub">Plan a trip to see apps worth installing.</p></div></div>
+      <ul class="wapps" id="wAppsList"></ul>
+    </section>
+
     <section class="wcard rv" id="wFc" aria-label="Forecast">
       <div class="whead">
         <div><h3 class="wttl">Forecast</h3><p class="wsub" id="wFcSub">14 days · click the map to choose a place</p></div>
@@ -327,7 +331,9 @@
 <script src="js/hanami-scenery.js"></script>
 <script src="js/gl.js"></script>
 <script src="js/landing.js"></script>
+<script src="js/apps.js"></script>
 <script src="js/world.js"></script>
+<script src="js/snow.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
