@@ -21,7 +21,7 @@
   <a class="navlink" href="#" data-go="0.2">Why</a>
   <a class="navlink" href="#" data-go="0.66">How it works</a>
   <a class="navlink" href="#trip" data-scroll="#trip" id="navTrip" hidden>Your trip</a>
-  <button type="button" class="navlink" data-open-world>World</button>
+  <button type="button" class="navlink nav-world" data-open-world>World<i class="nav-dot" aria-hidden="true"></i></button>
   <a class="cta-pill" href="#" data-go="1">Plan a trip</a>
 </nav>
 
@@ -135,7 +135,13 @@
       </div>
       <div class="hero-text" id="heroText">
         <div class="hero-in">
-          <span class="chip"><b>Live</b> Re-checks the weather and the news every day</span>
+          <button type="button" class="world-teaser" data-open-world aria-label="Open the World map">
+            <span class="wt-globe" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>
+            <span class="wt-text"><b><span class="wt-new">New</span>Explore the World map</b>
+              <small>Click anywhere on Earth for live weather, the story of the place and local apps</small></span>
+            <span class="wt-go" aria-hidden="true">Open &#8594;</span>
+          </button>
+          <span class="chip"><b>Live</b> Re-checks the weather and the news, hourly as your trip gets close</span>
           <h1>Trips That Quietly<br>Re-plan Themselves</h1>
           <p>Build an itinerary in seconds. When the forecast or the headlines change, TravelTrip moves only what has to move, and tells you why.</p>
           <div class="ctas"><a class="btn-glass" href="#" data-go="1">Plan your trip &#8599;</a><a class="link-play" href="#" data-go="0.66">&#9654;&nbsp; See how it works</a></div>
