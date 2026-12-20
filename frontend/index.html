@@ -3,223 +3,225 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TravelTrip · winter trips that re-plan themselves</title>
+<title>TravelTrip · trips that re-plan themselves</title>
 <meta name="description" content="Plan a winter trip, then let it re-check live weather and local news and quietly re-plan when something changes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/hanami.css">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<canvas id="petals" aria-hidden="true"></canvas>
 
-<header class="nav" id="nav">
-  <a class="brand" href="./" aria-label="TravelTrip home"><span class="brand-mark"></span>TravelTrip</a>
-  <nav class="nav-links" aria-label="Primary">
-    <a href="#how">How it works</a>
-    <a href="#plan">Plan</a>
-    <a href="#trip" id="navTrip" hidden>Your trip</a>
-    <button type="button" class="link-btn" data-open-world>World</button>
-  </nav>
-  <a class="btn btn-light btn-sm" href="#plan">Plan a trip</a>
-</header>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="./" data-go="0" aria-label="TravelTrip home">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="#e0679d"><circle cx="12" cy="6" r="4.2"/><circle cx="18" cy="11" r="4.2"/><circle cx="15.7" cy="18" r="4.2"/><circle cx="8.3" cy="18" r="4.2"/><circle cx="6" cy="11" r="4.2"/></g><circle cx="12" cy="12" r="2.6" fill="#ffe27a"/></svg>
+    <span>travel<b>trip</b></span>
+  </a>
+  <a class="navlink" href="#" data-go="0.2">Why</a>
+  <a class="navlink" href="#" data-go="0.66">How it works</a>
+  <a class="navlink" href="#trip" data-scroll="#trip" id="navTrip" hidden>Your trip</a>
+  <button type="button" class="navlink" data-open-world>World</button>
+  <a class="cta-pill" href="#" data-go="1">Plan a trip</a>
+</nav>
 
-<main id="top">
+<main id="track">
+  <div id="stage">
 
-  <!-- 1. Moving hero -->
-  <section class="hero" id="hero">
-    <canvas id="heroScene" aria-hidden="true"></canvas>
-    <video id="heroVideo" class="hero-video" muted loop playsinline hidden></video>
-    <div class="hero-shade"></div>
-    <div class="hero-copy">
-      <span class="pill reveal">Winter trips · live weather · local news</span>
-      <h1 class="reveal d1">Winter trips that <em>re-plan</em> themselves.</h1>
-      <p class="reveal d2">Build an itinerary in seconds. TravelTrip keeps watching the forecast and the headlines, and when something changes it moves only what has to move, and tells you why.</p>
-      <div class="hero-cta reveal d3">
-        <a class="btn btn-light" href="#plan">Plan my trip</a>
-        <a class="btn btn-ghost" href="#how">See how it works</a>
+    <!-- D · twilight lake + the trip form -->
+    <section class="scene" id="sD" aria-label="Plan your trip">
+      <div class="dusk-wrap">
+        <canvas id="glDusk" class="gl" aria-hidden="true"></canvas>
       </div>
-    </div>
-    <div class="scroll-hint" aria-hidden="true"><span></span>Scroll</div>
-  </section>
-
-  <!-- 2. How it works -->
-  <section class="light how" id="how">
-    <svg class="ridge ridge-top" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,120 L0,70 C120,30 190,95 310,62 C430,28 520,6 640,48 C760,90 840,30 980,22 C1110,15 1230,70 1330,48 C1380,38 1410,44 1440,52 L1440,120 Z" fill="#ffffff"/>
-    </svg>
-    <div class="wrap">
-      <p class="kicker reveal">How it works</p>
-      <h2 class="display reveal d1">One plan. <em>Always current.</em></h2>
-      <figure class="scene-card reveal d2" aria-hidden="true">
-        <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2a66"/><stop offset=".55" stop-color="#8a7fc0"/><stop offset="1" stop-color="#ffc9a0"/></linearGradient>
-          </defs>
-          <rect width="300" height="400" fill="url(#sg)"/>
-          <circle cx="205" cy="228" r="46" fill="#ffe3c4" opacity=".9"/><circle cx="205" cy="228" r="90" fill="#ffd2a8" opacity=".25"/>
-          <path d="M-10 300 L70 190 L120 250 L190 150 L260 250 L310 210 L310 400 L-10 400Z" fill="#5b5fa6"/>
-          <path d="M70 190 L88 214 L70 208 L58 218Z M190 150 L214 186 L192 178 L174 190Z" fill="#fff" opacity=".9"/>
-          <path d="M-10 340 L60 270 L120 320 L200 250 L310 330 L310 400 L-10 400Z" fill="#2f3a7c"/>
-          <path d="M0 400 L0 360 Q80 320 150 352 T300 340 L300 400Z" fill="#0f1a45"/>
-          <g fill="#0a1233"><path d="M30 390 l14 -52 l14 52z M52 392 l11 -40 l11 40z M232 392 l13 -48 l13 48z M256 390 l10 -38 l10 38z"/></g>
-          <g fill="#fff" opacity=".8"><circle cx="60" cy="70" r="1.6"/><circle cx="120" cy="40" r="1.2"/><circle cx="250" cy="60" r="1.5"/><circle cx="170" cy="100" r="1"/><circle cx="30" cy="140" r="1.2"/></g>
-        </svg>
-        <figcaption>Winter, re-checked daily.</figcaption>
-      </figure>
-
-      <div class="steps">
-        <article class="step reveal">
-          <div class="num">01</div>
-          <div>
-            <h3>Plan</h3>
-            <p>Tell us where, when and your budget. You get a day-by-day plan where every place is checked against a real geocoder, so nothing is made up.</p>
+      <div class="card" id="dCard">
+        <form id="tripForm" novalidate>
+          <span class="pill">Plan</span>
+          <h2>Where are you going <em>this winter?</em></h2>
+          <p>Tell us the place, the dates and a budget. We plan the days, then keep watching the forecast and the news for you.</p>
+          <div class="fgrid">
+            <label>City<input name="city" required placeholder="Oslo" autocomplete="off"></label>
+            <label>Country<input name="country" required placeholder="Norway" autocomplete="off"></label>
+            <label>Start date<input name="startDate" type="date" required></label>
+            <label>Days<select name="days"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            <label>Budget (USD)<input name="budgetUsd" type="number" min="1" step="1" value="600" required></label>
+            <label><span>Email for updates <span class="opt">optional</span></span><input name="email" type="email" placeholder="you@example.com" autocomplete="email"></label>
           </div>
+          <fieldset class="ichips" id="interests" aria-label="Interests"><legend>Interests</legend></fieldset>
+          <p class="form-hint">Keep the trip within the next 16 days so the forecast can see it. Emails only reach addresses verified in the Amazon SES sandbox.</p>
+          <p class="form-error" id="formError" role="alert" hidden></p>
+          <button class="btn" type="submit" id="submitBtn">Generate my trip</button>
+
+          <!-- real progress, driven by the stage the worker writes -->
+          <div class="progress" id="progress" hidden aria-live="polite">
+            <div class="bar"><i></i></div>
+            <h3 id="genTitle">Planning your trip</h3>
+            <ol class="stages" id="stages">
+              <li data-stage="planning">Writing a winter-aware day plan</li>
+              <li data-stage="geocoding">Checking every place against the geocoder</li>
+              <li data-stage="photos">Finding photos on Wikipedia</li>
+              <li data-stage="ready">First check of weather and news</li>
+            </ol>
+            <p class="form-error" id="genError" hidden></p>
+            <button class="btn-line btn-sm" type="button" id="genReset" hidden>Start over</button>
+          </div>
+        </form>
+      </div>
+      <footer class="strip">
+        <span>TravelTrip · Plan · Watch · Adapt</span>
+        <span>Weather Open-Meteo · News GDELT · Photos Wikipedia · Maps OpenStreetMap</span>
+      </footer>
+    </section>
+
+    <!-- C · three steps -->
+    <section class="scene" id="sC" aria-label="How it works">
+      <div class="cloud c-mid" data-cloud="4" id="cloudC"></div>
+      <div class="c-head" id="cHead">
+        <span class="pill">How it works</span>
+        <h2>Your trip, kept current in <em>three gentle steps.</em></h2>
+      </div>
+      <div class="steps" id="steps">
+        <article class="step">
+          <div class="num">1</div>
+          <div class="txt"><h3>Plan</h3><p>Tell us where, when and your budget. Every place in the day-by-day plan is checked against a real geocoder, so nothing is made up.</p></div>
         </article>
-        <article class="step reveal d1">
-          <div class="num">02</div>
-          <div>
-            <h3>Watch</h3>
-            <p>Each time you open the trip, and once a day in the background, we check the Open-Meteo forecast and recent GDELT headlines for your destination.</p>
-          </div>
+        <article class="step">
+          <div class="num">2</div>
+          <div class="txt"><h3>Watch</h3><p>Each time you open the trip, and once a day in the background, we read the Open-Meteo forecast and recent GDELT headlines.</p></div>
         </article>
-        <article class="step reveal d2">
-          <div class="num">03</div>
-          <div>
-            <h3>Adapt</h3>
-            <p>If a rule trips (heavy rain, deep snow, hard frost, high wind, a serious incident) only the affected stops change. You see exactly what changed and why, and you get an email.</p>
-          </div>
+        <article class="step">
+          <div class="num">3</div>
+          <div class="txt"><h3>Adapt</h3><p>When a rule trips (heavy rain, deep snow, hard frost, high wind, a serious incident) only the affected stops change, with a reason and a source.</p></div>
         </article>
       </div>
-      <ul class="proof">
-        <li class="reveal">Every alert links to its source</li>
-        <li class="reveal d1">Minimal changes, never a full rewrite</li>
-        <li class="reveal d2">Daily automatic re-check</li>
-        <li class="reveal d3">Email only when it matters</li>
-      </ul>
-    </div>
-  </section>
+    </section>
 
-  <!-- 3. Scenic form section -->
-  <section class="scenic" id="plan">
-    <canvas id="formScene" aria-hidden="true"></canvas>
-    <div class="scenic-shade"></div>
-    <div class="wrap narrow">
-      <form class="glass-card reveal" id="tripForm" novalidate>
-        <span class="pill pill-dark">Step one</span>
-        <h2 class="display sm">Where are you <em>going</em>?</h2>
-        <div class="grid2">
-          <label>City<input name="city" required placeholder="Oslo" autocomplete="off"></label>
-          <label>Country<input name="country" required placeholder="Norway" autocomplete="off"></label>
-          <label>Start date<input name="startDate" type="date" required></label>
-          <label>Days<select name="days"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
-          <label>Budget (USD)<input name="budgetUsd" type="number" min="1" step="1" value="600" required></label>
-          <label><span>Email for updates <span class="opt">optional</span></span><input name="email" type="email" placeholder="you@example.com" autocomplete="email"></label>
+    <!-- B · what it watches (real numbers from the rules in the code) -->
+    <section class="scene" id="sB" aria-label="What TravelTrip watches">
+      <div class="b-inner">
+        <div class="b-head" id="bHead">
+          <span class="pill">Always watching</span>
+          <h2>Every plan, checked against<br>the real forecast and the news.</h2>
         </div>
-        <fieldset class="chips" id="interests" aria-label="Interests">
-          <legend>Interests</legend>
-        </fieldset>
-        <p class="fine hint">Keep the trip within the next 16 days so the forecast can see it.</p>
-        <p class="form-error" id="formError" role="alert" hidden></p>
-        <div class="form-actions">
-          <button class="btn btn-dark" type="submit" id="submitBtn">Generate my trip</button>
-          <span class="fine">Emails only reach addresses verified in the Amazon SES sandbox.</span>
+        <div class="tickets" id="tickets">
+          <div class="ticket"><small>Days of forecast watched</small><strong data-to="16" data-dec="0" data-suf="">0</strong></div>
+          <div class="ticket"><small>Weather rules</small><strong data-to="4" data-dec="0" data-suf="">0</strong></div>
+          <div class="ticket"><small>News signals tracked</small><strong data-to="8" data-dec="0" data-suf="">0</strong></div>
+          <div class="ticket"><small>Hours between re-checks</small><strong data-to="24" data-dec="0" data-suf="h">0</strong></div>
         </div>
-
-        <!-- real progress, driven by the stage the worker writes -->
-        <div class="progress" id="progress" hidden aria-live="polite">
-          <div class="bar"><i></i></div>
-          <h3 id="genTitle">Planning your trip</h3>
-          <ol class="stages" id="stages">
-            <li data-stage="planning">Writing a winter-aware day plan</li>
-            <li data-stage="geocoding">Checking every place against the geocoder</li>
-            <li data-stage="photos">Finding photos on Wikipedia</li>
-            <li data-stage="ready">First check of weather and news</li>
-          </ol>
-          <p class="form-error" id="genError" hidden></p>
-          <button class="btn btn-outline btn-sm" type="button" id="genReset" hidden>Start over</button>
-        </div>
-      </form>
-    </div>
-  </section>
-
-  <!-- 4. Trip view -->
-  <section class="light trip" id="trip" hidden>
-    <div class="wrap">
-      <div class="trip-head">
-        <div>
-          <p class="kicker" id="tripKicker">Your trip</p>
-          <h2 class="display" id="tripTitle"></h2>
-          <p class="muted" id="tripMeta"></p>
-        </div>
-        <div class="trip-actions">
-          <span class="checked" id="lastChecked"></span>
-          <button class="btn btn-dark" id="recheckBtn" type="button">Re-evaluate now</button>
-          <button class="btn btn-outline" id="emailBtn" type="button" hidden>Email me the plan</button>
-          <button class="btn btn-outline" type="button" data-open-world>Open on the world map</button>
-          <label class="toggle" title="Injects a clearly labelled fake severity-3 alert, for the demo only">
-            <input type="checkbox" id="simulateToggle"><span>Simulate an alert (demo)</span>
-          </label>
+        <p class="press-lab">Built on open data and AWS</p>
+        <div class="press" id="press" aria-label="Data sources and services used">
+          <span class="w1">Open-Meteo</span><span class="w2">GDELT</span><span class="w3">Wikipedia</span><span class="w4">OPENSTREETMAP</span><span class="w5">Amazon Bedrock</span>
         </div>
       </div>
+    </section>
 
-      <div id="alerts" class="alerts" role="region" aria-label="Alerts"></div>
-      <div id="changes" class="changes"></div>
-
-      <div class="wx-strip" id="wxStrip" aria-label="Forecast for your trip days"></div>
-
-      <div class="trip-grid">
-        <div class="trip-main">
-          <div class="day-tabs" id="dayTabs" role="tablist" aria-label="Days"></div>
-          <div class="days" id="days"></div>
-        </div>
-        <aside class="trip-side">
-          <div class="map-card">
-            <div class="map-bar">
-              <div class="seg" role="group" aria-label="Map scope">
-                <button type="button" id="mapDay" aria-pressed="true">This day</button>
-                <button type="button" id="mapAll" aria-pressed="false">All days</button>
-              </div>
-              <span class="map-route" id="mapRoute"></span>
-            </div>
-            <div id="tripMap" class="trip-map" aria-label="Route map"></div>
-            <div class="map-legend" id="mapLegend"></div>
-          </div>
-          <p class="fine">Only places the geocoder confirmed are plotted. Walking times come from OSRM; a dashed line means no route was found.</p>
-        </aside>
+    <!-- A · hero -->
+    <section class="scene" id="sA" aria-label="Welcome">
+      <div class="heroFx" id="heroFx">
+        <canvas id="glHero" class="gl" aria-hidden="true"></canvas>
       </div>
-
-      <section class="history" id="history">
-        <h3 class="display xs">History</h3>
-        <div class="history-grid">
-          <div><h4>Plan versions</h4><div id="versions"></div></div>
-          <div><h4>Re-check log</h4><div id="checks"></div></div>
+      <div class="hero-text" id="heroText">
+        <div class="hero-in">
+          <span class="chip"><b>Live</b> Re-checks the weather and the news every day</span>
+          <h1>Trips That Quietly<br>Re-plan Themselves</h1>
+          <p>Build a winter itinerary in seconds. When the forecast or the headlines change, TravelTrip moves only what has to move, and tells you why.</p>
+          <div class="ctas"><a class="btn-glass" href="#" data-go="1">Plan your trip &#8599;</a><a class="link-play" href="#" data-go="0.66">&#9654;&nbsp; See how it works</a></div>
         </div>
-      </section>
+      </div>
+      <div class="partners" id="partners">
+        <span class="lab">Try a winter destination</span>
+        <div class="names">
+          <button type="button" data-dest="Oslo|Norway">Oslo</button><button type="button" data-dest="Tromsø|Norway">Tromsø</button><button type="button" data-dest="Sapporo|Japan">Sapporo</button><button type="button" data-dest="Banff|Canada">Banff</button><button type="button" data-dest="Zermatt|Switzerland">Zermatt</button>
+        </div>
+      </div>
+    </section>
 
-      <div class="again"><button class="btn btn-outline" type="button" id="newTrip">Plan another trip</button></div>
-    </div>
-  </section>
+    <!-- tree canopy transition -->
+    <div class="wipe" id="wipe" aria-hidden="true"><svg id="wipeScene" viewBox="0 0 1600 1800" preserveAspectRatio="xMidYMid slice"></svg></div>
+  </div>
 </main>
+
+<!-- Trip dashboard (normal page flow, after the scroll story) -->
+<section class="trip" id="trip" hidden>
+  <div class="wrap">
+    <div class="trip-head">
+      <div>
+        <span class="pill" id="tripKicker">Your trip</span>
+        <h2 id="tripTitle"></h2>
+        <p class="muted" id="tripMeta"></p>
+      </div>
+      <div class="trip-actions">
+        <span class="checked" id="lastChecked"></span>
+        <button class="btn" id="recheckBtn" type="button">Re-evaluate now</button>
+        <button class="btn-line" id="emailBtn" type="button" hidden>Email me the plan</button>
+        <button class="btn-line" type="button" data-open-world>Open on the world map</button>
+        <label class="toggle" title="Injects a clearly labelled fake severity-3 alert, for the demo only">
+          <input type="checkbox" id="simulateToggle"><span>Simulate an alert (demo)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="tickets sum" id="tripTickets"></div>
+
+    <div id="alerts" class="alerts" role="region" aria-label="Alerts"></div>
+    <div id="changes" class="changes"></div>
+
+    <div class="wx-strip" id="wxStrip" aria-label="Forecast for your trip days"></div>
+
+    <div class="trip-grid">
+      <div class="trip-main">
+        <div class="day-tabs" id="dayTabs" role="tablist" aria-label="Days"></div>
+        <div class="days" id="days"></div>
+      </div>
+      <aside class="trip-side">
+        <div class="map-card">
+          <div class="map-bar">
+            <div class="seg" role="group" aria-label="Map scope">
+              <button type="button" id="mapDay" aria-pressed="true">This day</button>
+              <button type="button" id="mapAll" aria-pressed="false">All days</button>
+            </div>
+            <span class="map-route" id="mapRoute"></span>
+          </div>
+          <div id="tripMap" class="trip-map" aria-label="Route map"></div>
+          <div class="map-legend" id="mapLegend"></div>
+        </div>
+        <p class="fine">Only places the geocoder confirmed are plotted. Walking times come from OSRM; a dashed line means no route was found.</p>
+      </aside>
+    </div>
+
+    <section class="history" id="history">
+      <span class="pill">History</span>
+      <h2>Every version, <em>every check.</em></h2>
+      <div class="history-grid">
+        <div><h4>Plan versions</h4><div id="versions"></div></div>
+        <div><h4>Re-check log</h4><div id="checks"></div></div>
+      </div>
+    </section>
+
+    <div class="again"><button class="btn-line" type="button" id="newTrip">Plan another trip</button></div>
+  </div>
+</section>
 
 <p class="toast" id="toast" role="status" hidden></p>
 
-<footer class="footer">
+<footer class="footer" id="footer">
   <div class="wrap">
     <p><b>TravelTrip</b> · built for Winter Hacks 2026 on AWS (Lambda, API Gateway, DynamoDB, EventBridge Scheduler, Amazon Location Service, Amazon Bedrock, SES, Amplify).</p>
-    <p class="fine">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). News: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">The GDELT Project</a>. Photos and summaries: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a> / Wikimedia Commons (CC BY-SA, see each photo). Maps: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> (BSD-2), © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors,, imagery © Esri, Maxar, Earthstar Geographics. Walking routes: <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> via <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS</a>. Type: Inter and Instrument Serif (SIL OFL).</p>
+    <p class="fine">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). News: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">The GDELT Project</a>. Photos and summaries: <a href="https://www.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a> / Wikimedia Commons (CC BY-SA, see each photo). Maps: <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a> (BSD-2), © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, imagery © Esri, Maxar, Earthstar Geographics. Walking routes: <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> via <a href="https://routing.openstreetmap.de/" target="_blank" rel="noopener">FOSSGIS</a>. Type: Inter Tight and Instrument Serif (SIL OFL).</p>
   </div>
 </footer>
 
-<!-- Floating dock -->
+<!-- Floating dock (shown once you are past the scroll story) -->
 <nav class="dock" aria-label="Quick navigation">
-  <button type="button" class="dock-btn" data-scroll="#top" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-  <button type="button" class="dock-btn" data-scroll="#plan" aria-label="Plan"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Plan</span></button>
+  <button type="button" class="dock-btn" data-go="0" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button type="button" class="dock-btn" data-go="1" aria-label="Plan"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Plan</span></button>
   <button type="button" class="dock-btn" data-scroll="#trip" id="dockTrip" aria-label="Your trip" hidden><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Trip</span></button>
   <button type="button" class="dock-btn dock-world" data-open-world aria-label="Open the world map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>World</span></button>
 </nav>
 
-<!-- 5. World dashboard -->
+<!-- World dashboard -->
 <div class="world" id="world" hidden aria-label="World map dashboard">
   <div id="map"></div>
   <div class="map-vignette"></div>
@@ -245,7 +247,9 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/config.js"></script>
-<script src="js/scenery.js"></script>
+<script src="js/hanami-scenery.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/landing.js"></script>
 <script src="js/world.js"></script>
 <script src="js/app.js"></script>
 </body>

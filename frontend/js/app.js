@@ -15,33 +15,18 @@
   const CAT_ICON = { landmark: '🏛️', food: '🍲', nature: '🌲', culture: '🎭', shopping: '🛍️', adventure: '⛷️', nightlife: '🌙' };
   const SEV = ['info', 'minor', 'disruptive', 'severe'];
   const STAGES = ['planning', 'geocoding', 'photos', 'ready'];
-  const DAY_COLORS = ['#e07a35', '#2f6fb3', '#2f9e6f', '#8a4fd6', '#c23b6b'];
+  const DAY_COLORS = ['#4a7414', '#e0679d', '#2f6fb3', '#d9822b', '#7b4fa8'];
 
-  /* ------------------------------------------------------------ scenery and page effects */
+  /* ------------------------------------------------------------ page navigation */
 
-  const heroScene = TVScene.create($('#heroScene'), 'dawn');
-  TVScene.create($('#formScene'), 'dusk');
-  if (CFG.HERO_VIDEO) {
-    const v = $('#heroVideo'); v.src = CFG.HERO_VIDEO; v.hidden = false;
-    v.play().catch(() => { v.hidden = true; });
-  }
-  const nav = $('#nav');
-  let ticking = false;
-  function onScroll() {
-    if (ticking) return; ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      heroScene.setScroll(scrollY / innerHeight);
-      const under = document.elementsFromPoint(innerWidth / 2, 60).find(n => n.matches && n.matches('main > section, footer'));
-      nav.classList.toggle('solid', !!(under && (under.classList.contains('light') || under.tagName === 'FOOTER')));
-    });
-  }
-  addEventListener('scroll', onScroll, { passive: true }); onScroll();
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
-  document.querySelectorAll('.reveal').forEach(n => io.observe(n));
+  // The scroll story (landing.js) owns the top of the page; go(1) lands on the trip form card.
+  const goForm = () => window.TTLanding ? TTLanding.go(1) : null;
+  function scrollToTrip(instant) { const t = $('#trip'); if (t && !t.hidden) t.scrollIntoView({ behavior: instant ? 'auto' : 'smooth' }); }
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-scroll]'); if (!b) return;
-    const t = $(b.dataset.scroll); if (t && !t.hidden) t.scrollIntoView({ behavior: 'smooth' });
+    const b = e.target.closest('[data-scroll]');
+    if (b) { e.preventDefault(); const t = $(b.dataset.scroll); if (t && !t.hidden) t.scrollIntoView({ behavior: 'smooth' }); return; }
+    const d = e.target.closest('[data-dest]');
+    if (d) { const [city, country] = d.dataset.dest.split('|'); form.city.value = city; form.country.value = country; goForm(); }
   });
 
   /* ------------------------------------------------------------ helpers */
@@ -82,7 +67,7 @@
   const isoDay = d => d.toISOString().slice(0, 10);
   form.startDate.value = isoDay(new Date(Date.now() + 86400000));
   form.startDate.min = isoDay(new Date());
-  INTERESTS.forEach((name, i) => $('#interests').append(el('label', { class: 'chip' },
+  INTERESTS.forEach((name, i) => $('#interests').append(el('label', { class: 'ichip' },
     el('input', { type: 'checkbox', name: 'interest', value: name, checked: i < 3 }), el('span', {}, name))));
   if (URL_SIM) $('#simulateToggle').checked = true;
 
@@ -109,7 +94,10 @@
   });
 
   function showProgress(meta, error) {
+    const wasHidden = $('#progress').hidden;
     $('#progress').hidden = false;
+    // the form lives in a scrollable card: bring the progress (or the error) into view inside it
+    if (wasHidden || error) { const c = $('#dCard'); requestAnimationFrame(() => c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' })); }
     $('#submitBtn').disabled = !error;
     const idx = Math.max(0, STAGES.indexOf((meta && meta.stage) || 'planning'));
     document.querySelectorAll('#stages li').forEach((li, i) => { li.className = i < idx ? 'done' : (i === idx && !error ? 'active' : ''); });
@@ -128,7 +116,7 @@
     remember(null); setUrl(null); hideProgress();
     $('#trip').hidden = true; $('#navTrip').hidden = true; $('#dockTrip').hidden = true;
     window.TVWorld && TVWorld.setTrip(null);
-    $('#plan').scrollIntoView({ behavior: 'smooth' });
+    goForm();
   }
 
   /* ------------------------------------------------------------ trip state and polling */
@@ -138,7 +126,7 @@
   function startTrip(id, fresh) {
     clearTimeout(state.timer);
     state.id = id; state.scrollOnReady = !!fresh; state.sig = ''; state.histSig = '';
-    if (fresh) { showProgress({ stage: 'planning' }); $('#plan').scrollIntoView({ behavior: 'smooth' }); }
+    if (fresh) { showProgress({ stage: 'planning' }); goForm(); }
     poll();
   }
 
@@ -155,21 +143,23 @@
     }
     if (id !== state.id) return; // the user started over meanwhile
     const m = t.meta;
-    if (m.status === 'error') { state.trip = null; showProgress(m, 'Could not plan this trip: ' + (m.errorMessage || 'unknown error')); return; }
+    if (m.status === 'error') { state.trip = null; showProgress(m, 'Could not plan this trip: ' + (m.errorMessage || 'unknown error')); if (params.get('trip') && !state.shownError) { state.shownError = true; goForm(); } return; }
     if (m.status !== 'ready' || !t.plan) {
       if (!$('#progress').hidden || state.scrollOnReady || !state.trip) showProgress(m);
-      if (!state.scrollOnReady && $('#trip').hidden) { state.scrollOnReady = true; $('#plan').scrollIntoView({ behavior: 'smooth' }); }
+      if (!state.scrollOnReady && $('#trip').hidden) { state.scrollOnReady = true; goForm(); }
       state.timer = setTimeout(poll, 2500); return;
     }
     state.trip = t;
     hideProgress(); remember(id);
     reportEmail(m.lastEmail);
     // unhide before rendering so the map measures its real size when it fits the bounds
-    if ($('#trip').hidden) { $('#trip').hidden = false; $('#navTrip').hidden = false; $('#dockTrip').hidden = false; }
+    const firstShow = $('#trip').hidden;
+    if (firstShow) { $('#trip').hidden = false; $('#navTrip').hidden = false; $('#dockTrip').hidden = false; }
     const sig = JSON.stringify([t.plan.version, t.alerts.length, t.checks[0] && t.checks[0].sk, !!t.refreshing]);
     if (sig !== state.sig) { state.sig = sig; renderTrip(); loadHistory(); }
     else renderChecked();
-    if (state.scrollOnReady) { state.scrollOnReady = false; $('#trip').scrollIntoView({ behavior: 'smooth' }); }
+    if (state.scrollOnReady) { state.scrollOnReady = false; scrollToTrip(false); }
+    else if (firstShow && params.get('trip')) requestAnimationFrame(() => scrollToTrip(true));
     state.timer = setTimeout(poll, t.refreshing ? 3000 : 60000);
   }
 
@@ -210,6 +200,13 @@
       el('span', { class: 'vbadge' }, 'plan v' + t.plan.version)
     );
     $('#emailBtn').hidden = !m.hasEmail;
+    const live = t.alerts.filter(a => Number(a.severity) >= 2).length;
+    const tk = (label, value, suf) => el('div', { class: 'ticket' }, el('small', {}, label), el('strong', {}, String(value), suf ? el('span', {}, suf) : null));
+    $('#tripTickets').replaceChildren(
+      tk('Days', days.length),
+      tk('Budget', '$' + Number(m.budgetUsd)),
+      tk('Plan version', 'v' + t.plan.version),
+      tk('Alerts of severity 2+', live));
     renderChecked();
     renderAlerts();
     renderChanges();

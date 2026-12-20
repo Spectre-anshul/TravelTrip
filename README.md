@@ -8,18 +8,19 @@ Live demo: https://main.d38bf82ubn3k3z.amplifyapp.com (no sign-up)
 
 ## Frontend (frontend/)
 
-Plain HTML, CSS and JavaScript, no build step. `js/scenery.js` draws the animated winter scenes on canvas (no images or
-video). `js/app.js` drives the form, the real generation stages, the trip page and polling. `js/world.js` is the
-full-screen satellite map.
+Plain HTML, CSS and JavaScript, no build step. The look is the Hanami Hollow scroll design: a sticky stage driven by
+scroll progress (`js/landing.js`), a "living photograph" hero animated by a WebGL shader (`js/gl.js`,
+`assets/scene.jpg`), falling petals, a blossom canopy wipe drawn as SVG (`js/hanami-scenery.js`) and a twilight finale.
+Base styles are in `css/hanami.css`; everything TravelTrip adds is in `css/app.css`.
 
-- Trip form, then the stages the worker reports (planning, geocoding, photos, first check)
-- Alert banner (top three, simulated alerts labelled), "What changed" with a reason and source per change
-- Live forecast strip for the trip days, flagged with the same thresholds as the backend rules
+- Hero with destination shortcuts that fill the form; "Always watching" tickets show real numbers from the rules in the code (16-day forecast, 4 weather rules, 8 news signals, 24 h re-checks)
+- Three steps (Plan, Watch, Adapt) slide sideways; the twilight card holds the trip form and the real generation stages
+- Trip dashboard: summary tickets, alert banner (simulated alerts labelled), "What changed" with reason and source, live Open-Meteo forecast strip flagged with the backend thresholds
 - Day cards: photo with credit, indoor or outdoor, time, cost, winter note, local tip, walking time from the previous stop, Google Maps link
-- Route map: this day or all days, numbered pins coloured by day, popups, walking route from OSRM, a dashed straight line when no route is found; only geocoder-confirmed places are plotted
-- World map: click anywhere for the Wikipedia summary and a 7-day Open-Meteo forecast; trip stops listed and clickable
-- History: every plan version, every alert, and the step-by-step re-check log
-- Buttons: Re-evaluate now (with a labelled "simulate an alert" switch for the demo), Email me the plan, Plan another trip
+- Route map: this day or all days, pins coloured by day, popups, OSRM walking route, dashed line when no route is found; only geocoder-confirmed places are plotted
+- World map: satellite imagery, click anywhere for the Wikipedia summary and a 7-day forecast; trip stops listed and clickable
+- History: every plan version, every alert, the step-by-step re-check log
+- Buttons: Re-evaluate now (with a labelled "simulate an alert" switch), Email me the plan, Open on the world map, Plan another trip
 
 ## Architecture
 
@@ -119,7 +120,8 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Live forecast strip and world-map weather: [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs, called from the browser
 - Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause, bundled in `frontend/vendor/leaflet` with its licence), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, world imagery © Esri, Maxar, Earthstar Geographics
 - Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
-- Fonts: Inter and Instrument Serif from Google Fonts (SIL Open Font License)
+- Fonts: Inter Tight and Instrument Serif from Google Fonts (SIL Open Font License)
+- Design: Hanami Hollow scroll layout, shader and scenery (`frontend/js/gl.js`, `frontend/js/hanami-scenery.js`, `frontend/assets/scene.jpg`)
 - AWS SDK for Python (boto3), AWS SAM
 
 ## Notes
