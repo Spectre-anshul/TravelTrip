@@ -352,3 +352,15 @@ em{font-style:normal;font-weight:600;letter-spacing:-.02em}
 .nav-dot{position:absolute;top:6px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(185,220,78,.3)}
 @media (max-width:640px){.world-teaser{gap:10px}.wt-text small{display:none}.wt-go{padding:8px 12px}}
 @media (prefers-reduced-motion:reduce){.world-teaser,.wt-globe svg{animation:none}}
+
+/* dismissable hero notes (World teaser, Live chip) */
+.world-teaser .wt-main{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.world-teaser{cursor:default}
+.note-x{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:2px;padding:0;border-radius:50%;border:0;
+  background:rgba(255,255,255,.16);color:#fff;font-size:11px;line-height:1;cursor:pointer;transition:background .2s}
+.note-x:hover{background:rgba(255,255,255,.32)}
+.note-x:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.chip.note{align-items:center}
+.chip.note .note-x{width:20px;height:20px;font-size:10px;margin-left:6px}
+.note.gone{opacity:0;transform:translateY(-6px) scale(.98);transition:opacity .25s,transform .25s}
+.note[hidden]{display:none!important}

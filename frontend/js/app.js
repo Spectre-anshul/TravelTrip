@@ -61,6 +61,18 @@
   const onMap = p => p.verified === true && isFinite(Number(p.lat)) && isFinite(Number(p.lon));
   const fmtLeg = l => (l.min < 1 ? '<1' : Math.round(l.min)) + ' min walk · ' + (l.km < 1 ? Math.round(l.km * 1000) + ' m' : l.km.toFixed(1) + ' km');
 
+  /* dismissable hero notes: closed once, stay closed (the nav's World tab still opens the map) */
+  document.querySelectorAll('[data-dismiss]').forEach(b => {
+    const box = document.getElementById(b.dataset.dismiss), key = 'tv-dismiss-' + b.dataset.dismiss;
+    let gone = false; try { gone = localStorage.getItem(key) === '1'; } catch (e) { /* private mode */ }
+    if (gone) box.hidden = true;
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      box.classList.add('gone'); setTimeout(() => { box.hidden = true; }, 260);
+      try { localStorage.setItem(key, '1'); } catch (err) { /* private mode */ }
+    });
+  });
+
   /* ------------------------------------------------------------ form */
 
   const form = $('#tripForm');
