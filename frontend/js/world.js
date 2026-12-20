@@ -659,7 +659,7 @@
     if (reduce.matches || !world.animate) return;
     const u = unit();
     const run = (node, delay, dur, from) => node && node.animate(
-      [{ opacity: 0, translate: from, filter: 'blur(6px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }],
+      [{ opacity: 0, translate: from }, { opacity: 1, translate: '0 0' }],
       { duration: dur, delay, easing: EASE, fill: 'backwards' });
     const rise = '0 ' + 14 * u + 'px', side = 14 * u + 'px 0';
     $('#map').animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }], { duration: 700, easing: EASE });

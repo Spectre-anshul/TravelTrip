@@ -216,10 +216,21 @@ def email_plan(event):
     meta = TABLE.get_item(Key={"pk": pk, "sk": "META"}).get("Item")
     if not meta:
         return respond(404, {"error": "Trip not found"})
-    if not meta.get("email"):
-        return respond(400, {"error": "This trip has no email address"})
     if meta.get("status") != "ready":
         return respond(409, {"error": f"Trip is {meta.get('status')}"})
+    # optional body {"email": "..."}: send to (and remember) a new address
+    try:
+        body = json.loads(event.get("body") or "{}")
+    except json.JSONDecodeError:
+        return respond(400, {"error": "Body must be JSON"})
+    email = str(body.get("email", "") if isinstance(body, dict) else "").strip()
+    if email:
+        if len(email) > 254 or not EMAIL_RE.match(email):
+            return respond(400, {"error": "That email address looks invalid"})
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET email = :e",
+                          ExpressionAttributeValues={":e": email})
+    elif not meta.get("email"):
+        return respond(400, {"error": "Enter an email address to send the itinerary to"})
     start_worker(trip_id, "email")
     return respond(202, {"tripId": trip_id, "status": "sending"})
 

@@ -277,3 +277,10 @@ body.world-open .dock,body.world-open .nav,body.world-open #petals{display:none}
 body.past-story #petals{opacity:.45}
 .trip{padding-bottom:140px}
 .card .form-error{background:rgba(110,16,40,.55);color:#fff;padding:10px 14px;border-radius:14px;margin-top:10px;line-height:1.45}
+/* email the itinerary */
+.mailbox{margin:4px 0 26px;padding:18px 20px;border-radius:20px;border:1px solid var(--line);background:#fff;display:grid;gap:10px;max-width:720px}
+.mailbox label{font-weight:500}
+.mailrow{display:flex;gap:10px;flex-wrap:wrap}
+.mailrow input{flex:1 1 240px;min-width:0;padding:12px 16px;border-radius:999px;border:1px solid var(--line);font:400 15px var(--font);color:var(--ink);background:#fff}
+.mailrow input:focus{outline:2px solid var(--lime-d);outline-offset:1px}
+.mail-hint{margin:0;font-size:13px;color:var(--muted)}

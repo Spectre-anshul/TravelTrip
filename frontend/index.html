@@ -156,13 +156,23 @@
       <div class="trip-actions">
         <span class="checked" id="lastChecked"></span>
         <button class="btn" id="recheckBtn" type="button">Re-evaluate now</button>
-        <button class="btn-line" id="emailBtn" type="button" hidden>Email me the plan</button>
+        <button class="btn-line" id="emailBtn" type="button" aria-expanded="false" aria-controls="emailForm">Email the itinerary</button>
         <button class="btn-line" type="button" data-open-world>Open on the world map</button>
         <label class="toggle" title="Injects a clearly labelled fake severity-3 alert, for the demo only">
           <input type="checkbox" id="simulateToggle"><span>Simulate an alert (demo)</span>
         </label>
       </div>
     </div>
+
+    <form class="mailbox" id="emailForm" hidden novalidate>
+      <label for="emailTo">Send the current itinerary to</label>
+      <div class="mailrow">
+        <input type="email" id="emailTo" autocomplete="email" placeholder="you@example.com" maxlength="254">
+        <button class="btn" type="submit" id="emailSend">Send</button>
+        <button class="btn-line" type="button" id="emailCancel">Cancel</button>
+      </div>
+      <p class="mail-hint" id="emailHint">We also email you when the plan changes (at most 5 emails a day).</p>
+    </form>
 
     <div class="tickets sum" id="tripTickets"></div>
 

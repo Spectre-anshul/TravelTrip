@@ -199,7 +199,6 @@
       ((m.interests || []).length ? ' · ' + m.interests.join(', ') : '') + ' ',
       el('span', { class: 'vbadge' }, 'plan v' + t.plan.version)
     );
-    $('#emailBtn').hidden = !m.hasEmail;
     const live = t.alerts.filter(a => Number(a.severity) >= 2).length;
     const tk = (label, value, suf) => el('div', { class: 'ticket' }, el('small', {}, label), el('strong', {}, String(value), suf ? el('span', {}, suf) : null));
     $('#tripTickets').replaceChildren(
@@ -523,14 +522,33 @@
     } catch (e) { toast(e.message, true); btn.disabled = false; }
   });
 
-  $('#emailBtn').addEventListener('click', async () => {
-    const btn = $('#emailBtn'); btn.disabled = true;
+  // Email: the button opens a small form; an empty address uses the one saved with the trip
+  function setMailForm(open) {
+    $('#emailForm').hidden = !open; $('#emailBtn').setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    const saved = state.trip && state.trip.meta.hasEmail;
+    $('#emailTo').placeholder = saved ? 'Leave empty to use the address saved with this trip' : 'you@example.com';
+    $('#emailHint').textContent = (saved ? 'This trip already has an address; a new one replaces it. ' : '') +
+      'We also email you when the plan changes (at most 5 emails a day).';
+    $('#emailTo').focus();
+  }
+  $('#emailBtn').addEventListener('click', () => setMailForm($('#emailForm').hidden));
+  $('#emailCancel').addEventListener('click', () => setMailForm(false));
+  $('#emailForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (!state.trip) return;
+    const to = $('#emailTo').value.trim();
+    if (!to && !state.trip.meta.hasEmail) { toast('Enter an email address first.', true); $('#emailTo').focus(); return; }
+    if (to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { toast('That email address looks invalid.', true); $('#emailTo').focus(); return; }
+    const btn = $('#emailSend'); btn.disabled = true;
     try {
-      await api('POST', '/trips/' + encodeURIComponent(state.id) + '/email');
-      toast('Sending the plan to your email…');
+      await api('POST', '/trips/' + encodeURIComponent(state.id) + '/email', to ? { email: to } : {});
+      toast('Sending the itinerary' + (to ? ' to ' + to : '') + '…');
+      state.trip.meta.hasEmail = true;
+      $('#emailTo').value = ''; setMailForm(false);
       clearTimeout(state.timer); state.timer = setTimeout(poll, 4000);
     } catch (e) { toast(e.message, true); }
-    finally { setTimeout(() => { btn.disabled = false; }, 4000); }
+    finally { setTimeout(() => { btn.disabled = false; }, 3000); }
   });
 
   // refresh right away when the tab comes back, instead of waiting for the slow poll
