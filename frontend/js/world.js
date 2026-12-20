@@ -513,10 +513,24 @@
   }
 
   // -------- alerts and headlines
+  const DEC = { alert: ['Sent', 'd-sent', 'We told you'], watch: ['Watch', 'd-watch', 'Not yet: waiting to confirm'], repeat: ['Told', 'd-told', 'Already told you'],
+    clear: ['Clear', 'd-clear', 'All clear sent'], dropped: ['Drop', 'd-drop', 'Not confirmed'], stale: ['Stale', 'd-stale', 'Data missing'], note: ['Note', 'd-stale', 'Honest note sent'] };
+  const CAD = { 'rate(1 day)': 'once a day', 'rate(6 hours)': 'every 6 hours', 'rate(1 hour)': 'every hour' };
   function renderFeed() {
     const list = $('#wFeedList');
+    const cad = M && M.data.meta && M.data.meta.cadence;
+    $('#wFeedSub').textContent = M ? (cad ? 'Checking ' + (CAD[cad] || cad) + ' · ' : '') + 'why you were or weren\'t alerted' : '';
     if (!M) { feedKeys = null; list.replaceChildren(el('p', { class: 'wempty' }, 'Plan a trip to see weather alerts and local headlines here.')); return; }
     const rows = [];
+    const dc = (M.data.checks || []).find(c => Array.isArray(c.decisions));
+    ((dc && dc.decisions) || []).forEach(d => {
+      const k = DEC[d.decision] || [d.decision, 'd-drop', d.decision];
+      rows.push(['dec' + (d.hash || d.kind) + d.decision, el('div', { class: 'frow f-alert f-dec' },
+        el('span', { class: 'wav ' + k[1], title: k[2] }, k[0]),
+        el('div', { class: 'ft' },
+          el('b', {}, d.title || d.kind),
+          el('small', { title: (d.factors || []).join(', ') }, (d.confidence !== undefined ? 'Confidence ' + d.confidence + ' · ' : '') + d.reason)))]);
+    });
     (M.data.alerts || []).forEach(a => {
       const sev = Math.max(0, Math.min(3, Number(a.severity) || 0));
       rows.push([a.type + a.title + a.date, el('div', { class: 'frow f-alert' },

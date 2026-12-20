@@ -79,7 +79,8 @@
     const body = {
       city: String(f.get('city')).trim(), country: String(f.get('country')).trim(),
       startDate: String(f.get('startDate')), days: Number(f.get('days')), budgetUsd: Number(f.get('budgetUsd')),
-      email: String(f.get('email') || '').trim(), interests: f.getAll('interest')
+      email: String(f.get('email') || '').trim(), interests: f.getAll('interest'),
+      fromCity: String(f.get('fromCity') || '').trim(), fromCountry: String(f.get('fromCountry') || '').trim()
     };
     if (!body.city || !body.country) return fail('Please enter a city and a country.');
     if (!body.startDate) return fail('Pick a start date.');
@@ -464,6 +465,7 @@
 
   /* ------------------------------------------------------------ history */
 
+  const DECISION = { alert: 'Sent', watch: 'Watching', repeat: 'Already told', clear: 'All clear', dropped: 'Dropped', stale: 'Data stale', note: 'Note sent' };
   function stepText(s) {
     switch (s.step) {
       case 'load': return s.skipped ? 'Skipped: ' + s.skipped : 'Loaded plan v' + s.version + ' (' + s.places + ' places)';
@@ -478,16 +480,22 @@
           (s.headlines || []).length ? el('ul', {}, s.headlines.map(h => el('li', {}, link(h.url, h.title)))) : ''];
       case 'classify':
         if (s.error) return 'Classification failed: ' + s.error;
+        if (s.reused) return 'Headlines unchanged since the last check: reused its classification (' + s.relevant + ' relevant)';
         return s.sent ? s.sent + ' headline(s) classified by ' + s.model + ': ' + s.relevant + ' relevant' : 'No headlines to classify';
       case 'simulate': return 'Demo simulation injected: ' + s.title;
-      case 'alerts': return s.new + ' new alert(s), ' + s.newSevere + ' of severity 2 or more';
+      case 'cadence': return 'Checking ' + ({ 'rate(1 day)': 'once a day', 'rate(6 hours)': 'every 6 hours', 'rate(1 hour)': 'every hour' }[s.every] || s.every) + ': ' + s.why + (s.error ? ' (schedule not updated: ' + s.error + ')' : '');
+      case 'travel': return 'Travel legs: ' + (s.legs || []).filter(l => l.leg).map(l => l.leg + ' ' + l.date + (l.note ? ' (' + l.note + ')' : l.error ? ' (forecast failed)' : (l.flaggedEnds || []).length ? ' at risk at ' + l.flaggedEnds.join(' and ') + (l.nearestClearDay ? '; nearest clear day ' + l.nearestClearDay : '') : ' clear at both ends')).join('; ');
+      case 'policy':
+        return ['Alert policy: ' + (s.decisions || []).length + ' decision(s)', (s.decisions || []).length ? el('ul', {}, s.decisions.map(d => el('li', {},
+          el('b', {}, DECISION[d.decision] || d.decision), ' ' + (d.title || d.kind) + (d.confidence !== undefined ? ' (confidence ' + d.confidence + ')' : '') + ': ' + d.reason))) : ''];
+      case 'alerts': return s.new + ' alert(s) sent, ' + s.newSevere + ' of severity 2 or more' + (s.watching ? '; watching ' + s.watching : '');
       case 'replan':
         if (s.error) return 'Re-plan failed: ' + s.error;
         if (s.skipped) return 'No re-plan: ' + s.skipped;
         return 'Re-planned ' + (s.allowedDays || []).join(', ') + ': ' + s.changes + ' change(s)' + ((s.droppedUnverified || []).length ? '; dropped unverifiable: ' + s.droppedUnverified.join(', ') : '');
       case 'notify':
         if (s.skipped) return 'No email: ' + s.skipped;
-        return s.sent ? 'Email sent through Amazon SES' : 'Email not sent: ' + s.error;
+        return s.sent ? (s.channel === 'sns' ? 'Alert published to the SNS topic; the notifier emails it through Amazon SES' : 'Email sent through Amazon SES') : 'Email not sent: ' + s.error;
       case 'ended': return s.note;
       case 'error': return 'Error: ' + s.error;
       default: return JSON.stringify(s);

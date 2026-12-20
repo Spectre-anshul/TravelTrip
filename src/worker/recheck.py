@@ -1,4 +1,4 @@
-"""Re-evaluation engine: load -> weather -> news -> classify -> re-plan -> notify.
+"""Re-evaluation engine: load -> cadence -> weather -> news -> classify -> travel legs -> policy -> re-plan -> notify.
 
 Every step is logged as a JSON line (CloudWatch) and kept in one CHECK# item (shown in the UI).
 """
@@ -7,12 +7,14 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-import boto3
 from boto3.dynamodb.conditions import Key
 
 import emailer
+import legs
 import news
 import plandiff
+import policy
+import schedules
 import weather
 from core import LAST_USED, TABLE, call_model, extract_json, geocode_place, log, now_ts, plain
 
@@ -50,7 +52,7 @@ def weather_alerts(plan, meta, wx):
         rules = sorted(r for r, _ in w["reasons"])
         text = ", ".join(t for _, t in w["reasons"])
         alerts.append({
-            "hash": alert_hash("weather", day["date"], *rules),
+            "hash": alert_hash("weather", day["date"]),  # one issue per day; rules can shift between forecasts
             "type": "weather",
             "severity": w["severity"],
             "date": day["date"],
@@ -121,6 +123,7 @@ def classify(articles, plan, meta, start, end):
             "area": str(item.get("area", ""))[:80],
             "affectedPlaceIds": [p["id"] for p in affected],
             "affectedPlaces": [p["name"] for p in affected],
+            "seenDate": article.get("seenDate"),
         })
     return alerts, len(articles), (f"model unavailable, used keyword rules: {error}" if error else None)
 
@@ -176,7 +179,7 @@ def store_alerts(pk, alerts):
     for a in alerts:
         try:
             TABLE.put_item(
-                Item={"pk": pk, "sk": f"SEEN#{a['hash']}", "createdAt": ts},
+                Item={"pk": pk, "sk": f"SEEN#{a['hash']}#{a['severity']}", "createdAt": ts},
                 ConditionExpression="attribute_not_exists(sk)",
             )
         except failed:
@@ -259,6 +262,62 @@ def replan(plan, meta, alerts, allowed_dates, removable_ids, version):
 
 # ---------------------------------------------------------------- the check
 
+def classify_cached(meta, pk, articles, plan, start, end):
+    """Classify only when the set of headlines changed since the last check: hourly checks near the
+    trip would otherwise spend model quota on the same headlines again."""
+    sig = alert_hash(*sorted(a["url"] for a in articles)) if articles else ""
+    if articles and sig == meta.get("newsSig") and isinstance(meta.get("newsAlerts"), list):
+        return [dict(plain(a)) for a in meta["newsAlerts"]], len(articles), None, True
+    alerts, n_sent, error = classify(articles, plan, meta, start, end)
+    if not error:
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET newsSig = :s, newsAlerts = :a",
+                          ExpressionAttributeValues={":s": sig, ":a": to_dynamo(alerts)})
+    return alerts, n_sent, error, False
+
+
+def to_dynamo(value):
+    return json.loads(json.dumps(value, default=str), parse_float=Decimal)
+
+
+def travel_check(pk, meta, plan, start, end, today):
+    """Returns (alerts, info, ok) for the way in and out, or None when the trip has no home city."""
+    if not meta.get("fromCity"):
+        return None
+    origin = meta.get("origin")
+    if not origin:
+        origin = legs.locate(meta["fromCity"], meta.get("fromCountry", ""))
+        if not origin:
+            return [], [{"error": f"could not find {meta['fromCity']} on the map"}], False
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET origin = :o",
+                          ExpressionAttributeValues={":o": to_dynamo(origin)})
+    origin = {k: float(v) if k in ("lat", "lon") else v for k, v in origin.items()}
+    dest = {"lat": float(plan["destination"]["lat"]), "lon": float(plan["destination"]["lon"])}
+    return legs.check(meta, origin, dest, start, end, today, alert_hash)
+
+
+def sync_cadence(trip_id, pk, meta, start, now):
+    expression, why = policy.cadence(start, now)
+    if meta.get("cadence") == expression:
+        return expression, why, None
+    err = schedules.put(trip_id, meta, expression)
+    if not err:
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET cadence = :c",
+                          ExpressionAttributeValues={":c": expression})
+    return expression, why, err
+
+
+def claim_run(pk):
+    """One check per trip at a time (the schedule, the API and generation can start one together)."""
+    now = now_ts()
+    try:
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET runLock = :n",
+                          ConditionExpression="attribute_not_exists(runLock) OR runLock < :stale",
+                          ExpressionAttributeValues={":n": now, ":stale": now - 290})
+        return True
+    except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
+        return False
+
+
 def run(trip_id, simulate=None):
     pk = f"TRIP#{trip_id}"
     steps = []
@@ -269,28 +328,41 @@ def run(trip_id, simulate=None):
 
     summary = "no change"
     meta = None
+    decisions = []
+    locked = True
     try:
         meta = TABLE.get_item(Key={"pk": pk, "sk": "META"}).get("Item")
         if not meta or meta.get("status") != "ready":
             step("load", skipped=f"trip is {meta.get('status') if meta else 'missing'}")
             summary = "skipped"
             return
+        if not claim_run(pk):
+            step("load", skipped="another check of this trip is running")
+            summary = "skipped"
+            locked = False
+            return
         version = int(meta.get("currentVersion", 0))
         plan = TABLE.get_item(Key={"pk": pk, "sk": f"PLAN#{version:03d}"})["Item"]["plan"]
         start = date.fromisoformat(meta["startDate"])
         ndays = int(meta["days"])
         end = start + timedelta(days=ndays - 1)
-        today = datetime.now(timezone.utc).date()
+        now = datetime.now(timezone.utc)
+        today = now.date()
         step("load", version=version, places=sum(len(d["places"]) for d in plan["days"]))
 
-        if today > end:
-            delete_schedule(trip_id)
-            step("ended", note="trip is over; daily schedule removed")
+        if today > end + timedelta(days=1):
+            schedules.delete(trip_id)
+            step("ended", note="trip is over; schedule removed")
             summary = "trip ended"
             return
 
+        # 1. how often to look: daily, every 6 h inside 72 h, hourly inside 24 h
+        expression, why, c_err = sync_cadence(trip_id, pk, meta, start, now)
+        step("cadence", every=expression, why=why, **({"error": c_err} if c_err else {}))
+
         # 2. weather: deterministic rules
         dest = plan["destination"]
+        health = {"weather": True, "news": True, "travel": True}
         try:
             wx = weather.check(dest["lat"], dest["lon"], start, ndays, today)
             w_alerts = weather_alerts(plan, meta, wx)
@@ -298,34 +370,55 @@ def run(trip_id, simulate=None):
                  flaggedDays=[{"date": a["date"], "impact": a["impact"]} for a in w_alerts])
         except Exception as exc:
             w_alerts = []
+            health["weather"], health["weatherReason"] = False, f"Open-Meteo failed: {repr(exc)[:120]}"
             step("weather", error=repr(exc)[:200])
 
         # 3. news
         feed = news.fetch(meta["city"], meta["country"])
+        if feed["status"] not in ("fresh", "cache"):
+            health["news"] = False
+            health["newsReason"] = ("GDELT refused or failed; using headlines from an older fetch" if feed["status"] == "stale-cache"
+                                    else "GDELT refused or failed and nothing is cached")
         step("news", status=feed["status"], query=feed["query"], articles=len(feed["articles"]),
              headlines=[{"title": a["title"], "url": a["url"]} for a in feed["articles"][:8]])
 
-        # 4. classify
-        n_alerts, n_sent, c_error = classify(feed["articles"], plan, meta, start, end)
-        step("classify", sent=n_sent, relevant=len(n_alerts), model=LAST_USED["model"] if n_sent and not c_error else None,
+        # 4. classify (reused when the headlines have not changed)
+        n_alerts, n_sent, c_error, reused = classify_cached(meta, pk, feed["articles"], plan, start, end)
+        step("classify", sent=n_sent, relevant=len(n_alerts), reused=reused,
+             model=None if reused or c_error or not n_sent else LAST_USED["model"],
              **({"error": c_error} if c_error else {}))
+
+        # 5. travel legs: home -> destination and back, both ends on the travel day
+        t_alerts = []
+        travel = travel_check(pk, meta, plan, start, end, today)
+        if travel is not None:
+            t_alerts, t_info, t_ok = travel
+            health["travel"] = t_ok
+            step("travel", legs=t_info, flagged=len(t_alerts))
 
         if simulate:
             sim = simulated_alert(plan, meta, simulate, today)
             n_alerts.append(sim)
             step("simulate", note="demo simulation injected", title=sim["title"])
 
-        new_alerts = store_alerts(pk, w_alerts + n_alerts)
-        known = {a["hash"]: a for a in new_alerts}
-        # weather alerts seen on earlier checks still count while outdoor places remain exposed
-        for a in w_alerts:
-            if a["hash"] not in known:
-                a["alertId"] = a["hash"][:10]
-        step("alerts", new=len(new_alerts), newSevere=sum(1 for a in new_alerts if a["severity"] >= 2))
+        # 6. the alert policy: alert, watch, repeat, clear, stale, note
+        candidates = w_alerts + n_alerts + t_alerts
+        decisions, new_state = policy.decide(candidates, plain(meta.get("alertState") or {}), health, today, now, start, now_ts())
+        step("policy", decisions=decisions,
+             counts={k: sum(1 for d in decisions if d["decision"] == k) for k in {d["decision"] for d in decisions}})
 
-        # 5. re-plan only if needed
-        triggers = [a for a in w_alerts if a["affectedPlaceIds"]]
-        triggers += [a for a in new_alerts if a["type"] != "weather" and a["severity"] >= 2]
+        active = [a for a in candidates if a.get("decision") in ("alert", "repeat")]
+        # only alerts that win the SEEN# conditional write are sent: a second run can never re-send them
+        new_alerts = store_alerts(pk, [a for a in candidates if a.get("decision") == "alert"])
+        to_send = new_alerts
+        for a in active:
+            a.setdefault("alertId", a["hash"][:10])
+        step("alerts", new=len(new_alerts), newSevere=sum(1 for a in new_alerts if a["severity"] >= 2),
+             watching=sum(1 for a in candidates if a.get("decision") == "watch"))
+
+        # 7. re-plan only for issues the policy accepted
+        triggers = [a for a in active if a["type"] == "weather" and a["affectedPlaceIds"]]
+        triggers += [a for a in to_send if a["type"] in ("news", "simulated") and a["severity"] >= 2]
         changes, new_version = [], version
         if triggers:
             all_dates = {d["date"] for d in plan["days"] if d["date"] >= today.isoformat()}
@@ -351,25 +444,30 @@ def run(trip_id, simulate=None):
             else:
                 step("replan", skipped="affected days are in the past")
         else:
-            step("replan", skipped="no alert of severity 2+ and no exposed outdoor stop")
+            step("replan", skipped="no accepted alert touches the plan")
 
-        # 6. notify
-        severe_new = [a for a in new_alerts if a["severity"] >= 2]
-        if new_version != version or severe_new:
-            headline = (
-                f"Plan updated to v{new_version}: {len(changes)} change(s) after {len(triggers)} alert(s)."
-                if new_version != version else f"{len(severe_new)} new alert(s) for your trip; the plan did not need to change."
-            )
-            mail = emailer.send(meta, trip_id, plan, new_version, changes, severe_new + [a for a in triggers if a not in severe_new], headline)
-            step("notify", sent=bool(mail.get("ok")), error=mail.get("error"))
+        # 8. notify: through the SNS alerts topic, which fans out to the email notifier
+        clears = [d for d in decisions if d["decision"] == "clear"]
+        notes = [d for d in decisions if d["decision"] == "note"]
+        if new_version != version or to_send or clears or notes:
+            headline = emailer.headline(plan, to_send, changes, clears, notes, version, new_version)
+            mail = emailer.send(meta, trip_id, plan, new_version, changes,
+                                to_send + [a for a in triggers if a not in to_send], headline,
+                                clears=clears, notes=notes, via_topic=True)
+            step("notify", sent=bool(mail.get("ok")), channel=mail.get("channel"), error=mail.get("error"))
             if mail.get("ok"):
-                mark_emailed(pk, severe_new)
+                mark_emailed(pk, new_alerts)
         else:
-            step("notify", skipped="nothing new")
+            step("notify", skipped="nothing the policy wants to send")
 
+        TABLE.update_item(Key={"pk": pk, "sk": "META"}, UpdateExpression="SET alertState = :s",
+                          ExpressionAttributeValues={":s": to_dynamo(new_state)})
         summary = (
             f"plan v{version} -> v{new_version}" if new_version != version
-            else f"{len(new_alerts)} new alert(s), plan unchanged" if new_alerts else "no change"
+            else f"{len(to_send)} alert(s) sent, plan unchanged" if to_send
+            else f"all clear for {len(clears)} issue(s)" if clears
+            else f"watching {sum(1 for d in decisions if d['decision'] == 'watch')} issue(s)" if any(d["decision"] == "watch" for d in decisions)
+            else "no change"
         )
     except Exception as exc:
         step("error", error=repr(exc)[:300])
@@ -379,10 +477,10 @@ def run(trip_id, simulate=None):
             log("recheck_done", trip=trip_id, summary=summary)
             return
         TABLE.put_item(Item={"pk": pk, "sk": f"CHECK#{now_ts():012d}", "summary": summary,
-                             "simulated": bool(simulate), "steps": json.loads(json.dumps(steps, default=str), parse_float=Decimal)})
+                             "simulated": bool(simulate), "steps": to_dynamo(steps), "decisions": to_dynamo(decisions)})
         TABLE.update_item(
             Key={"pk": pk, "sk": "META"},
-            UpdateExpression="SET lastCheckAt = :t REMOVE checkingSince",
+            UpdateExpression="SET lastCheckAt = :t REMOVE checkingSince" + (", runLock" if locked else ""),
             ExpressionAttributeValues={":t": now_ts()},
         )
         log("recheck_done", trip=trip_id, summary=summary)
@@ -403,13 +501,6 @@ def save_version(pk, version, plan, changes, alert_ids):
         ExpressionAttributeValues={":n": new_version, ":o": version},
     )
     return new_version
-
-
-def delete_schedule(trip_id):
-    try:
-        boto3.client("scheduler").delete_schedule(Name=f"tv-{trip_id}")
-    except Exception as exc:
-        log("schedule_delete", trip=trip_id, error=repr(exc)[:200])
 
 
 def send_current(trip_id):

@@ -1,8 +1,10 @@
 """Notifier Lambda: sends one HTML email through SES.
 
-Invoked by the worker with {"to": "...", "subject": "...", "html": "...", "text": "..."}.
+Invoked by the worker with {"to": "...", "subject": "...", "html": "...", "text": "..."}, either
+directly (the on-demand "email me the plan") or through the SNS alerts topic (re-check alerts).
 In the SES sandbox both the sender and the recipient must be verified.
 """
+import json
 import os
 
 import boto3
@@ -13,6 +15,19 @@ SENDER = os.environ.get("SENDER_EMAIL", "")
 
 
 def handler(event, _context):
+    if "Records" in event:  # SNS: one message per record, the payload is the JSON message
+        results = []
+        for record in event["Records"]:
+            try:
+                results.append(send(json.loads(record["Sns"]["Message"])))
+            except (KeyError, ValueError) as exc:
+                print(f"bad SNS record: {exc!r}")
+                results.append({"ok": False, "error": "bad message"})
+        return {"ok": all(r.get("ok") for r in results), "results": results}
+    return send(event)
+
+
+def send(event):
     if not SENDER:
         return {"ok": False, "error": "SENDER_EMAIL is not set"}
     to = event.get("to")

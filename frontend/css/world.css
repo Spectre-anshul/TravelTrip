@@ -193,6 +193,14 @@
 .world .frow b a{text-decoration:none}
 .world .frow b a:hover{text-decoration:underline}
 .world .frow small{display:block;font-size:max(11px,calc(var(--u)*12.5));color:var(--w-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world .frow.f-dec .wav{font-size:max(10px,calc(var(--u)*10.5));letter-spacing:-.01em}
+.world .frow .wav.d-sent{background:linear-gradient(160deg,#ffc6dc,#e0679d);color:#4a0f2b}
+.world .frow .wav.d-watch{background:linear-gradient(160deg,#ffe7a8,#e9b543);color:#3d2a06}
+.world .frow .wav.d-told{background:rgba(233,243,201,.22);color:var(--w-text)}
+.world .frow .wav.d-clear{background:linear-gradient(160deg,#d3ee7a,#9cc236);color:var(--w-ink)}
+.world .frow .wav.d-stale{background:linear-gradient(160deg,#c9d4e6,#7d8fb0);color:#111a2c}
+.world .frow .wav.d-drop{background:rgba(233,243,201,.1);color:var(--w-muted)}
+.world .frow.f-dec small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .world[data-mode=alerts] .frow.f-news,.world[data-mode=news] .frow.f-alert{display:none}
 
 /* donut */

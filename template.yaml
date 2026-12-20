@@ -27,6 +27,13 @@ Parameters:
     Type: String
     Default: ''
     Description: Public URL of the frontend, used for the link in emails
+  AlertsSubscriberEmail:
+    Type: String
+    Default: ''
+    Description: Optional address subscribed to the SNS alerts topic (gets a short text copy of every alert)
+
+Conditions:
+  HasAlertsSubscriber: !Not [!Equals [!Ref AlertsSubscriberEmail, '']]
 
 Globals:
   Function:
@@ -142,6 +149,7 @@ Resources:
       Environment:
         Variables:
           NOTIFIER_NAME: !Ref NotifierFunction
+          ALERTS_TOPIC_ARN: !Ref AlertsTopic
           FRONTEND_URL: !Ref FrontendUrl
           SNOW_CM_THRESHOLD: '5'
           MAX_EMAILS_PER_TRIP_PER_DAY: '5'
@@ -152,6 +160,8 @@ Resources:
             TableName: !Ref TripsTable
         - LambdaInvokePolicy:
             FunctionName: !Ref NotifierFunction
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
         - Statement:
             - Effect: Allow
               Action:
@@ -167,6 +177,7 @@ Resources:
             - Effect: Allow
               Action:
                 - scheduler:CreateSchedule
+                - scheduler:UpdateSchedule
                 - scheduler:DeleteSchedule
               Resource: '*'
             - Effect: Allow
@@ -180,12 +191,31 @@ Resources:
       CodeUri: src/notifier/
       Handler: app.handler
       Timeout: 20
+      Events:
+        Alerts:
+          Type: SNS
+          Properties:
+            Topic: !Ref AlertsTopic
       Policies:
         - Statement:
             - Effect: Allow
               Action:
                 - ses:SendEmail
               Resource: '*'
+
+  # Re-check alerts are published here; the notifier (SES email) is subscribed, and so can anyone else.
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${AWS::StackName}-alerts'
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertsSubscriber
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertsSubscriberEmail
 
   SchedulerRole:
     Type: AWS::IAM::Role
@@ -213,3 +243,5 @@ Outputs:
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
   TableName:
     Value: !Ref TripsTable
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic

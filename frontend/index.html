@@ -45,9 +45,11 @@
             <label>Days<select name="days"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
             <label>Budget (USD)<input name="budgetUsd" type="number" min="1" step="1" value="600" required></label>
             <label><span>Email for updates <span class="opt">optional</span></span><input name="email" type="email" placeholder="you@example.com" autocomplete="email"></label>
+            <label><span>Travelling from <span class="opt">optional</span></span><input name="fromCity" placeholder="Delhi" autocomplete="off"></label>
+            <label><span>Home country <span class="opt">optional</span></span><input name="fromCountry" placeholder="India" autocomplete="off"></label>
           </div>
           <fieldset class="ichips" id="interests" aria-label="Interests"><legend>Interests</legend></fieldset>
-          <p class="form-hint">Keep the trip within the next 16 days so the forecast can see it. Emails only reach addresses verified in the Amazon SES sandbox.</p>
+          <p class="form-hint">Keep the trip within the next 16 days so the forecast can see it. Add where you travel from and we also watch both ends of the journey on travel days. Emails only reach addresses verified in the Amazon SES sandbox.</p>
           <p class="form-error" id="formError" role="alert" hidden></p>
           <button class="btn" type="submit" id="submitBtn">Generate my trip</button>
 
@@ -300,7 +302,7 @@
     </section>
 
     <section class="wcard rv" id="wFeed" aria-label="Alerts and headlines">
-      <div class="whead"><h3 class="wttl">Alerts &amp; headlines</h3><button type="button" class="wlink" id="wFeedAll">View all</button></div>
+      <div class="whead"><div><h3 class="wttl">Alerts &amp; headlines</h3><p class="wsub" id="wFeedSub"></p></div><button type="button" class="wlink" id="wFeedAll">View all</button></div>
       <div class="wfeed" id="wFeedList"></div>
     </section>
 

@@ -4,17 +4,14 @@ Started asynchronously by the api Lambda or by EventBridge Scheduler with
 {"tripId": "...", "action": "generate" | "recheck" | "email", "simulate": "storm"?}.
 """
 import json
-import os
-from datetime import datetime, timedelta, timezone
-
-import boto3
+from datetime import datetime, timezone
 
 import photos
+import policy
 import recheck
+import schedules
 from core import LAST_USED, TABLE, call_model, extract_json, geocode_place, now_ts
 
-WORKER_ARN = os.environ.get("WORKER_ARN", "")
-SCHEDULER_ROLE_ARN = os.environ.get("SCHEDULER_ROLE_ARN", "")
 
 
 SYSTEM_PROMPT = (
@@ -131,27 +128,11 @@ def put_check(pk, summary, **extra):
 
 
 def ensure_schedule(trip_id, meta):
-    """One daily re-check per trip until a day after it ends. Failure must not break generation."""
-    if not (WORKER_ARN and SCHEDULER_ROLE_ARN):
-        return
-    try:
-        start = datetime.strptime(meta["startDate"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        end = start + timedelta(days=int(meta["days"]) + 1)
-        if end <= datetime.now(timezone.utc):
-            return
-        boto3.client("scheduler").create_schedule(
-            Name=f"tv-{trip_id}",
-            ScheduleExpression="rate(1 day)",
-            FlexibleTimeWindow={"Mode": "OFF"},
-            EndDate=end,
-            Target={
-                "Arn": WORKER_ARN,
-                "RoleArn": SCHEDULER_ROLE_ARN,
-                "Input": json.dumps({"tripId": trip_id, "action": "recheck"}),
-            },
-        )
-    except Exception as exc:
-        print(f"schedule not created: {exc!r}")
+    """The trip's re-check schedule; its rate then follows policy.cadence on every check."""
+    expression, _why = policy.cadence(datetime.strptime(meta["startDate"], "%Y-%m-%d").date(), datetime.now(timezone.utc))
+    if not schedules.put(trip_id, meta, expression):
+        TABLE.update_item(Key={"pk": f"TRIP#{trip_id}", "sk": "META"}, UpdateExpression="SET cadence = :c",
+                          ExpressionAttributeValues={":c": expression})
 
 
 def set_stage(pk, stage):

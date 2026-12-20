@@ -66,6 +66,8 @@ def create_trip(event):
     country = str(body.get("country", "")).strip()
     start_date = str(body.get("startDate", "")).strip()
     email = str(body.get("email", "")).strip()
+    from_city = str(body.get("fromCity", "")).strip()[:80]
+    from_country = str(body.get("fromCountry", "")).strip()[:80]
     interests = body.get("interests", [])
     if isinstance(interests, str):
         interests = [s.strip() for s in interests.split(",") if s.strip()]
@@ -87,6 +89,8 @@ def create_trip(event):
         problems.append("budgetUsd must be positive")
     if email and not EMAIL_RE.match(email):
         problems.append("email looks invalid")
+    if from_country and not from_city:
+        problems.append("add the city you travel from, or leave both empty")
     if problems:
         return respond(400, {"error": "; ".join(problems)})
 
@@ -103,6 +107,7 @@ def create_trip(event):
             "budgetUsd": Decimal(str(budget)),
             "interests": [str(i)[:40] for i in interests][:8],
             "email": email,
+            **({"fromCity": from_city, "fromCountry": from_country} if from_city else {}),
             "status": "generating",
             "currentVersion": 0,
             "createdAt": now,
@@ -150,7 +155,7 @@ def get_trip(event):
         if refreshing:
             start_worker(trip_id, "recheck")
 
-    public_meta = {k: v for k, v in meta.items() if k not in ("pk", "sk", "email")}
+    public_meta = {k: v for k, v in meta.items() if k not in ("pk", "sk", "email", "newsAlerts", "newsSig")}
     public_meta["hasEmail"] = bool(meta.get("email"))
     return respond(
         200,
