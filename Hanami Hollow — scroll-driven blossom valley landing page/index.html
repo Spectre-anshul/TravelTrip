@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanami Hollow — a blossom-valley retreat</title>
+<meta name="claude:search" content="Scroll-driven landing page for a fictional boutique hotel, Hanami Hollow, set beside a blossom-lined lake. A live-animated photograph shows drifting clouds, swaying flowers and rippling water, and as you scroll the camera glides forward through the flowers, a stats section counts up, a blossom canopy sweeps across, three big numbered steps slide sideways, and a twilight lake scene closes on a booking card. Looks like a travel or hotel template with drifting clouds and falling petals.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="petals" aria-hidden="true"></canvas>
+
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="#" data-go="0" aria-label="Hanami Hollow home">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="#e0679d"><circle cx="12" cy="6" r="4.2"/><circle cx="18" cy="11" r="4.2"/><circle cx="15.7" cy="18" r="4.2"/><circle cx="8.3" cy="18" r="4.2"/><circle cx="6" cy="11" r="4.2"/></g><circle cx="12" cy="12" r="2.6" fill="#ffe27a"/></svg>
+    <span>hanami<b>hollow</b></span>
+  </a>
+  <a class="navlink" href="#" data-go="0.2">Stay</a>
+  <a class="navlink" href="#" data-go="0.66">Journey</a>
+  <a class="cta-pill" href="#" data-go="1">Book from $120</a>
+</nav>
+
+<main id="track">
+  <div id="stage">
+
+    <!-- D · twilight lake + booking card -->
+    <section class="scene" id="sD" aria-label="Reserve your stay">
+      <div class="dusk-wrap">
+        <canvas id="glDusk" class="gl" aria-hidden="true"></canvas>
+      </div>
+      <div class="card" id="dCard">
+        <span class="pill">Reserve</span>
+        <h2>Every night here is worth waking up for.</h2>
+        <p>Pick your dates, choose a room, and wake to blossoms on day one. Free cancellation up to 7 days before arrival.</p>
+        <a class="btn" href="#" id="reserveBtn">Reserve your stay</a>
+      </div>
+      <footer class="strip">
+        <span>Hanami Hollow · Rooms · Experiences · Contact</span>
+        <span>Sample design — all names, prices and numbers are placeholders</span>
+      </footer>
+    </section>
+
+    <!-- C · three steps -->
+    <section class="scene" id="sC" aria-label="Your stay in three steps">
+      <div class="cloud c-mid" data-cloud="4" id="cloudC"></div>
+      <div class="c-head" id="cHead">
+        <span class="pill">Your stay</span>
+        <h2>Your stay, unfolding in <em>three gentle steps.</em></h2>
+      </div>
+      <div class="steps" id="steps">
+        <article class="step">
+          <div class="num">1</div>
+          <div class="txt"><h3>Arrive &amp; unwind</h3><p>A tea-ceremony welcome, a cedar-scented bath, and a room that opens straight onto the valley.</p></div>
+        </article>
+        <article class="step">
+          <div class="num">2</div>
+          <div class="txt"><h3>Wander the valley</h3><p>Dawn walks along the river, bikes through the orchards, a picnic waiting at the old wooden bridge.</p></div>
+        </article>
+        <article class="step">
+          <div class="num">3</div>
+          <div class="txt"><h3>Dine beneath petals</h3><p>A candlelit seasonal supper under the blossoms, local sake, and a sky full of paper lanterns.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- B · stats -->
+    <section class="scene" id="sB" aria-label="Guest highlights">
+      <div class="b-inner">
+        <div class="b-head" id="bHead">
+          <span class="pill">Loved by travelers</span>
+          <h2>48,000+ nights spent<br>beneath the blossoms.</h2>
+        </div>
+        <div class="tickets" id="tickets">
+          <div class="ticket"><small>Guest rating</small><strong data-to="4.9" data-dec="1" data-suf="">0</strong></div>
+          <div class="ticket"><small>Returning guests</small><strong data-to="72" data-dec="0" data-suf="%">0</strong></div>
+          <div class="ticket"><small>Rooms &amp; villas</small><strong data-to="36" data-dec="0" data-suf="">0</strong></div>
+          <div class="ticket"><small>Nights hosted</small><strong data-to="48" data-dec="0" data-suf="k+">0</strong></div>
+        </div>
+        <div class="press" id="press" aria-label="Featured in">
+          <span class="w1">Kyoto Quarterly</span><span class="w2">slowtrip</span><span class="w3">Wander Atlas</span><span class="w4">HAVEN&amp;CO</span><span class="w5">Petal Post</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- A · hero -->
+    <section class="scene" id="sA" aria-label="Welcome">
+      <div class="heroFx" id="heroFx">
+        <canvas id="glHero" class="gl" aria-hidden="true"></canvas>
+      </div>
+      <div class="hero-text" id="heroText">
+        <div class="hero-in">
+          <span class="chip"><b>New</b> Spring bloom season opens March 2027</span>
+          <h1>Wake Up Inside<br>a Blossom Valley</h1>
+          <p>A quiet 36-room retreat above the river. Hot springs, slow mornings and petals in every window.</p>
+          <div class="ctas"><a class="btn-glass" href="#" data-go="1">Plan your stay &#8599;</a><a class="link-play" href="#" data-go="0.2">&#9654;&nbsp; See the highlights</a></div>
+        </div>
+      </div>
+      <div class="partners" id="partners">
+        <span class="lab">Featured by travel journals worldwide</span>
+        <div class="names"><span>Kyoto</span><span>Vela</span><span>Atlas</span><span>Haven</span><span>Petal</span></div>
+      </div>
+    </section>
+
+    <!-- tree canopy transition -->
+    <div class="wipe" id="wipe" aria-hidden="true"><svg id="wipeScene" viewBox="0 0 1600 1800" preserveAspectRatio="xMidYMid slice"></svg></div>
+  </div>
+</main>
+
+<script src="scenery.js"></script>
+<script src="gl.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
