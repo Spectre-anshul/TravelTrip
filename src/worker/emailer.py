@@ -1,6 +1,7 @@
 """Builds the plan email (plain HTML, inline styles) and sends it through the notifier Lambda."""
 import json
 import os
+import re
 from datetime import date
 from html import escape
 
@@ -13,6 +14,7 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "").rstrip("/")
 MAX_EMAILS_PER_DAY = int(os.environ.get("MAX_EMAILS_PER_TRIP_PER_DAY", "5"))
 
 _lambda = None
+EMAIL_IN_TEXT = re.compile(r"[^@\s'\":,;<>()]+@[^@\s'\":,;<>()]+\.[A-Za-z]{2,}")
 
 
 def trip_link(trip_id):
@@ -142,5 +144,8 @@ def send(meta, trip_id, plan, version, changes, alerts, headline):
             result = {"ok": False, "error": result.get("errorMessage", "notifier failed")}
     except Exception as exc:
         result = {"ok": False, "error": repr(exc)[:200]}
+    if result.get("error"):
+        # SES names the address in its errors; this text ends up in the public check log
+        result["error"] = EMAIL_IN_TEXT.sub("[address hidden]", str(result["error"]))
     log("email", trip=trip_id, version=version, ok=result.get("ok"), error=result.get("error"))
     return result
