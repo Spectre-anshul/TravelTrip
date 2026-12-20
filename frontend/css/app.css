@@ -329,3 +329,5 @@ em{font-style:normal;font-weight:600;letter-spacing:-.02em}
 .mustres ul{margin:0;padding:0;list-style:none}
 .mustres li.no{color:#9a3b3b}
 .mustTag{color:#4a7414;font-weight:600}
+.mustswap{margin:10px 0 0;font-weight:500}
+.form-error .must-add{margin-left:6px}

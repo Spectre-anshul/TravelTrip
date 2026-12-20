@@ -144,7 +144,14 @@ place that doesn't exist. So the traveller's text never reaches the model:
 5. The trip page shows "you typed X, we found Y" and, for anything left out, the reason (e.g. "the closest match in Oslo
    was Power Lille Grensen, which isn't it" for "Eiffel Tower").
 
-The chosen interests are also checked against a fixed list in the API.
+6. A place that's turned down gets one more lookup without the city, only to explain where it really is
+   ("Fushimi Inari Shrine: that's in Kyoto, Japan, not Delhi"). It is never added to the plan. If most of the list
+   points to one other city, the trip page offers "Plan Kyoto instead", with those places carried over.
+
+The API also checks that the city is in the country (Open-Meteo geocoding; a region such as "Texas" counts, and common
+names such as USA or UK are understood): "Kyoto, India" is refused with "We found Kyoto in Japan, not India" and a
+button that fills in Kyoto, Japan. If the geocoder doesn't know the city or is down, the trip goes ahead. The chosen
+interests are checked against a fixed list.
 
 ## Endpoints
 

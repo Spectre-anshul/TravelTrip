@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+import urllib.parse
 import urllib.request
 import uuid
 from decimal import Decimal
@@ -29,6 +30,38 @@ PLACE_RE = re.compile(r"^[^\W_][\w '’.,&()-]{1,59}$")
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 FX_URL = "https://open.er-api.com/v6/latest/USD"  # ExchangeRate-API open access, no key, updated daily
 _fx = {"at": 0, "rates": {}}
+
+
+GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
+COUNTRY_ALIASES = {
+    "usa": "US", "us": "US", "america": "US", "united states of america": "US", "uk": "GB", "england": "GB",
+    "scotland": "GB", "wales": "GB", "britain": "GB", "great britain": "GB", "czech republic": "CZ", "korea": "KR",
+    "turkey": "TR", "turkiye": "TR", "holland": "NL", "uae": "AE", "emirates": "AE", "russia": "RU", "bharat": "IN",
+}
+
+
+def city_country_problem(city, country, field):
+    """None if the city exists in that country, or if the geocoder can't tell (unknown name, outage).
+    Otherwise (message, suggestion): "Kyoto, India" -> "We found Kyoto in Japan, not India"."""
+    url = GEO_URL + "?" + urllib.parse.urlencode({"name": city, "count": 10, "language": "en", "format": "json"})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "TravelTrip/1.0"}), timeout=5) as r:
+            results = json.loads(r.read()).get("results") or []
+    except Exception as exc:
+        print(f"city check skipped: {exc!r}")
+        return None
+    if not results:
+        return None
+    want = " ".join(country.lower().replace(".", "").split())
+    code = COUNTRY_ALIASES.get(want, want.upper() if len(want) == 2 else "")
+    for x in results:
+        name, region = str(x.get("country", "")).lower(), str(x.get("admin1", "")).lower()
+        if want and (want == name or want in name or name in want or code == x.get("country_code") or want == region):
+            return None
+    top = results[0]
+    where = top.get("country") or "another country"
+    return (f"We found {top.get('name', city)} in {where}, not {country}. Check the {field}.",
+            {"field": "from" if field == "place you travel from" else "dest", "city": top.get("name", city), "country": where})
 
 
 def usd_rates():
@@ -137,6 +170,11 @@ def create_trip(event):
         problems.append("add the city you travel from, or leave both empty")
     if problems:
         return respond(400, {"error": "; ".join(problems)})
+    for c, k, field in ((city, country, "destination"), (from_city, from_country, "place you travel from")):
+        if c and k:
+            found = city_country_problem(c, k, field)
+            if found:
+                return respond(400, {"error": found[0], "suggest": found[1]})
 
     trip_id = uuid.uuid4().hex[:10]
     now = int(time.time())

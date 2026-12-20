@@ -35,7 +35,7 @@
     if (!API) throw new Error('API_URL is not set in js/config.js');
     const r = await fetch(API + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     let data = {}; try { data = await r.json(); } catch (e) { /* empty body */ }
-    if (!r.ok) { const err = new Error(data.error || 'Request failed (' + r.status + ')'); err.status = r.status; throw err; }
+    if (!r.ok) { const err = new Error(data.error || 'Request failed (' + r.status + ')'); err.status = r.status; err.suggest = data.suggest; throw err; }
     return data;
   }
   const fmtDate = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('en', o || { weekday: 'short', day: 'numeric', month: 'short' });
@@ -71,7 +71,15 @@
     el('input', { type: 'checkbox', name: 'interest', value: name, checked: i < 3 }), el('span', {}, name))));
   if (URL_SIM) $('#simulateToggle').checked = true;
 
-  function fail(msg) { const e = $('#formError'); e.textContent = msg || ''; e.hidden = !msg; }
+  function fail(msg, suggest) {
+    const e = $('#formError'); e.replaceChildren(msg || ''); e.hidden = !msg;
+    if (suggest) {  // "We found Kyoto in Japan, not India" -> one click to fix the field the API named
+      e.append(' ', el('button', { type: 'button', class: 'must-add', onclick: () => {
+        const [c, k] = suggest.field === 'from' ? ['fromCity', 'fromCountry'] : ['city', 'country'];
+        form[c].value = suggest.city; form[k].value = suggest.country; fail('');
+      } }, 'Use ' + suggest.city + ', ' + suggest.country));
+    }
+  }
 
   /* budget in any currency: the list and the live hint use ExchangeRate-API's open rates;
      the server fetches the rate again itself, so what is stored never depends on the browser */
@@ -161,7 +169,7 @@
       const r = await api('POST', '/trips', body);
       remember(r.tripId); setUrl(r.tripId);
       startTrip(r.tripId, true);
-    } catch (e) { fail(e.message); }
+    } catch (e) { fail(e.message, e.suggest); }
     finally { btn.disabled = false; btn.textContent = 'Generate my trip'; }
   });
 
@@ -301,6 +309,19 @@
     box.replaceChildren(el('b', {}, 'Your must-visit places'), el('ul', {},
       ...found.map(f => el('li', {}, '✓ ' + f.name + (!f.name.toLowerCase().includes(String(f.typed).toLowerCase()) ? ' (you typed “' + f.typed + '”)' : '') + dayOf(f.name))),
       ...no.map(r => el('li', { class: 'no' }, '✕ ' + r.typed + ': ' + r.reason))));
+    // most of the list is somewhere else (Kyoto places on a Delhi trip): offer to plan that city instead
+    const away = no.filter(r => r.elsewhere && r.elsewhere.city), tally = {};
+    away.forEach(r => { const k = r.elsewhere.city + '|' + r.elsewhere.country; tally[k] = (tally[k] || 0) + 1; });
+    const top = Object.entries(tally).sort((x, y) => y[1] - x[1])[0];
+    if (top && top[1] >= 2 && top[1] > found.length) {
+      const [city, country] = top[0].split('|');
+      box.append(el('p', { class: 'mustswap' }, 'Most of your must-visit places are in ' + city + ', ' + country + ', not ' + m.city + '. ',
+        el('button', { type: 'button', class: 'must-add', onclick: () => {
+          form.city.value = city; form.country.value = country;
+          musts.splice(0, musts.length, ...no.filter(r => r.elsewhere && r.elsewhere.city === city).map(r => r.typed).slice(0, 5));
+          drawMusts(); resetTrip();
+        } }, 'Plan ' + city + ' instead')));
+    }
   }
 
   function alertNode(a) {

@@ -48,8 +48,27 @@ def km(a_lat, a_lon, b_lat, b_lon):
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 
+def where_else(typed, centre):
+    """Where a turned-down place really is, to explain the rejection ("Kinkaku-ji is in Kyoto, Japan").
+    Only ever used in the message: a place found this way is never added to the plan."""
+    try:
+        res = places_client().search_text(QueryText=typed, MaxResults=3, Language="en",
+                                          BiasPosition=[float(centre["lon"]), float(centre["lat"])])
+    except Exception:
+        return None
+    for i in res.get("ResultItems") or []:
+        title = i.get("Title") or ""
+        lon, lat = i["Position"]
+        if names_match(typed, title) and km(float(centre["lat"]), float(centre["lon"]), lat, lon) > MAX_KM:
+            addr = i.get("Address") or {}
+            place = re.sub(r"-(shi|ku|gun)$", "", addr.get("Locality") or "") or title.split(",")[0]
+            ctry = (addr.get("Country") or {}).get("Name") or ""
+            return {"city": place, "country": ctry}
+    return None
+
+
 def verify(entries, city, country, centre):
-    """Returns (found, rejected): found = [{typed, name, lat, lon}], rejected = [{typed, reason}]."""
+    """Returns (found, rejected): found = [{typed, name, lat, lon}], rejected = [{typed, reason, elsewhere?}]."""
     found, rejected = [], []
     ignore = set(tokens(city)) | set(tokens(country))
     for typed in entries:
@@ -76,9 +95,19 @@ def verify(entries, city, country, centre):
             continue
         # "Vigelandsparken (The Vigeland Park)" -> "Vigelandsparken"; "Chandni Chowk, Old Delhi, ..." -> "Chandni Chowk"
         name = re.sub(r"\s*\(.*?\)\s*$", "", title).split(",")[0].strip() or title
+        alias = re.search(r"\(([^()]*)\)\s*$", title)
+        if alias and not names_match(typed, name, ignore) and names_match(typed, alias.group(1), ignore):
+            name = alias.group(1).strip()  # matched on the other name: "Eiffel Tower Adventure Island", not "Adventure Island"
         if any(f["name"] == name for f in found):
             continue
         found.append({"typed": typed, "name": name, "lat": Decimal(str(lat)), "lon": Decimal(str(lon))})
+    for r in rejected:
+        if r["reason"].startswith("the map lookup failed"):
+            continue
+        other = where_else(r["typed"], centre)
+        if other:
+            r["elsewhere"] = other
+            r["reason"] = f"that's in {', '.join(x for x in (other['city'], other['country']) if x)}, not {city}"
     log("mustsee_checked", found=[f["name"] for f in found], rejected=[r["typed"] for r in rejected])
     return found, rejected
 
