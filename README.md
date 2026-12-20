@@ -128,7 +128,7 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Live forecast strip and world-map weather: [Open-Meteo](https://open-meteo.com/) forecast and geocoding APIs, called from the browser
 - Map: [Leaflet](https://leafletjs.com/) 1.9.4 (BSD-2-Clause, bundled in `frontend/vendor/leaflet` with its licence), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, world imagery © Esri, Maxar, Earthstar Geographics
 - Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
-- Fonts: Inter Tight and Instrument Serif from Google Fonts (SIL Open Font License)
+- Fonts: General Sans from Fontshare (ITF Free Font License); Inter Tight and Instrument Serif from Google Fonts (SIL Open Font License)
 - Design: Hanami Hollow scroll layout, shader and scenery (`frontend/js/gl.js`, `frontend/js/hanami-scenery.js`, `frontend/assets/scene.jpg`)
 - Model: [Google Gemini](https://ai.google.dev/) API, called through [Strands Agents](https://strandsagents.com/) (Apache-2.0) and the Google Gen AI SDK
 - AWS SDK for Python (boto3), AWS SAM

@@ -11,7 +11,7 @@
   const params = new URLSearchParams(location.search);
   const URL_SIM = (params.get('simulate') || '').toLowerCase();
 
-  const INTERESTS = ['museums', 'food', 'outdoors', 'history', 'architecture', 'winter sports', 'art', 'nightlife', 'shopping'];
+  const INTERESTS = ['museums', 'food', 'outdoors', 'history', 'architecture', 'sports', 'art', 'nightlife', 'shopping'];
   const CAT_ICON = { landmark: '🏛️', food: '🍲', nature: '🌲', culture: '🎭', shopping: '🛍️', adventure: '⛷️', nightlife: '🌙' };
   const SEV = ['info', 'minor', 'disruptive', 'severe'];
   const STAGES = ['planning', 'geocoding', 'photos', 'ready'];
