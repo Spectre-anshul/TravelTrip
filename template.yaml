@@ -5,12 +5,12 @@ Description: TravelView Winter Hacks backend - trips, re-checks, email
 Parameters:
   ModelId:
     Type: String
-    Default: us.amazon.nova-lite-v1:0
-    Description: Bedrock model or inference profile id used for all model calls
-  BedrockRegion:
+    Default: gemini-2.5-flash
+    Description: Gemini model id used for all model calls (through Strands Agents)
+  GeminiKeyParam:
     Type: String
-    Default: us-east-1
-    Description: Region the Bedrock calls go to (the stack itself runs in ap-south-1)
+    Default: /traveltrip/gemini-api-key
+    Description: Name of the SSM SecureString parameter that holds the Gemini API key
   SenderEmail:
     Type: String
     Default: ''
@@ -29,7 +29,7 @@ Globals:
       Variables:
         TABLE_NAME: !Ref TripsTable
         MODEL_ID: !Ref ModelId
-        BEDROCK_REGION: !Ref BedrockRegion
+        GEMINI_KEY_PARAM: !Ref GeminiKeyParam
         SENDER_EMAIL: !Ref SenderEmail
 
 Resources:
@@ -110,11 +110,22 @@ Resources:
             Method: POST
             Path: /trips/{id}/email
 
+  # Strands Agents + Gemini SDK, built by scripts/build_layer.py (Linux wheels, pinned)
+  ModelLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub '${AWS::StackName}-model'
+      ContentUri: layers/model/build/
+      CompatibleRuntimes:
+        - python3.11
+
   WorkerFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub '${AWS::StackName}-worker'
       CodeUri: src/worker/
+      Layers:
+        - !Ref ModelLayer
       Handler: app.handler
       Timeout: 300
       MemorySize: 1024
@@ -134,8 +145,8 @@ Resources:
         - Statement:
             - Effect: Allow
               Action:
-                - bedrock:InvokeModel
-              Resource: '*'
+                - ssm:GetParameter
+              Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiKeyParam}'
             - Effect: Allow
               Action:
                 - geo-places:SearchText

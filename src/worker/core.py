@@ -6,18 +6,24 @@ import time
 from decimal import Decimal
 
 import boto3
-from botocore.config import Config
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
-# Bedrock can be called from a different region than the rest of the stack.
-BEDROCK = boto3.client(
-    "bedrock-runtime",
-    region_name=os.environ.get("BEDROCK_REGION", "us-east-1"),
-    config=Config(read_timeout=240, retries={"max_attempts": 2}),
-)
-MODEL_ID = os.environ["MODEL_ID"]
+# Model calls go through Strands Agents (AWS open source) with Google Gemini as the provider.
+MODEL_ID = os.environ.get("MODEL_ID", "gemini-2.5-flash")
+# The API key lives in SSM Parameter Store as a SecureString, never in code or template parameters.
+KEY_PARAM = os.environ.get("GEMINI_KEY_PARAM", "/traveltrip/gemini-api-key")
 
 _places = None
+_api_key = None
+
+
+def api_key():
+    global _api_key
+    if _api_key is None:
+        _api_key = os.environ.get("GEMINI_API_KEY") or boto3.client("ssm").get_parameter(
+            Name=KEY_PARAM, WithDecryption=True
+        )["Parameter"]["Value"]
+    return _api_key
 
 
 def places_client():
@@ -37,24 +43,31 @@ def log(event, **fields):
     print(json.dumps({"event": event, **fields}, default=str))
 
 
-def call_model(system, user_text, purpose, max_tokens=4000, temperature=0.4):
+def call_model(system, user_text, purpose, max_tokens=8000, temperature=0.4):
+    """One stateless Strands agent turn: system prompt + one user message -> reply text (JSON)."""
+    # imported here so the unit tests and the other modules do not need the SDK
+    from strands import Agent
+    from strands.models.gemini import GeminiModel
+
+    params = {"temperature": temperature, "max_output_tokens": max_tokens, "response_mime_type": "application/json"}
+    if MODEL_ID.startswith("gemini-2.5-flash"):
+        params["thinking_config"] = {"thinking_budget": 0}  # plain JSON tasks: no hidden reasoning tokens
+    model = GeminiModel(client_args={"api_key": api_key()}, model_id=MODEL_ID, params=params)
+    agent = Agent(model=model, system_prompt=system, callback_handler=None)
     started = time.time()
-    resp = BEDROCK.converse(
-        modelId=MODEL_ID,
-        system=[{"text": system}],
-        messages=[{"role": "user", "content": [{"text": user_text}]}],
-        inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
-    )
-    usage = resp.get("usage", {})
+    result = agent(user_text)
+    usage = result.metrics.accumulated_usage or {}
     log(
-        "bedrock_call",
+        "model_call",
+        via="strands-agents",
+        provider="gemini",
         purpose=purpose,
         model=MODEL_ID,
         inputTokens=usage.get("inputTokens"),
         outputTokens=usage.get("outputTokens"),
         latencyMs=int((time.time() - started) * 1000),
     )
-    return resp["output"]["message"]["content"][0]["text"]
+    return str(result).strip()
 
 
 def extract_json(text):

@@ -90,9 +90,11 @@ def classify(articles, plan, meta, start, end):
     )
     try:
         reply = extract_json(call_model(CLASSIFY_SYSTEM, prompt, purpose="classify", max_tokens=3000, temperature=0))
+        error = None
     except Exception as exc:
-        log("classify_failed", error=repr(exc)[:200])
-        return [], len(articles), repr(exc)[:200]
+        error = repr(exc)[:200]
+        log("classify_failed", error=error)
+        reply = keyword_classify(articles, meta["city"])
     alerts = []
     for item in reply.get("items") or []:
         try:
@@ -120,7 +122,25 @@ def classify(articles, plan, meta, start, end):
             "affectedPlaceIds": [p["id"] for p in affected],
             "affectedPlaces": [p["name"] for p in affected],
         })
-    return alerts, len(articles), None
+    return alerts, len(articles), (f"model unavailable, used keyword rules: {error}" if error else None)
+
+
+# Fallback when the model cannot be reached: a headline counts only if it names the city
+# and a disruption word. Same reply shape as the model, so the same checks apply.
+SEVERE_WORDS = ("shutdown", "attack", "evacuat", "state of emergency", "explosion", "shooting", "terror")
+DISRUPT_WORDS = ("strike", "closed", "closure", "cancel", "blizzard", "storm", "flood", "avalanche", "warning",
+                 "protest", "suspend", "delay", "outage", "disrupt", "snowfall", "icy")
+
+
+def keyword_classify(articles, city):
+    items = []
+    for n, a in enumerate(articles, start=1):
+        title = a["title"].lower()
+        sev = 3 if any(w in title for w in SEVERE_WORDS) else 2 if any(w in title for w in DISRUPT_WORDS) else 0
+        if sev and city.lower() in title:
+            items.append({"n": n, "relevant": True, "severity": sev, "area": city, "affectedPlaces": [],
+                          "impact": f"Headline may affect travel in {city}; check the source."})
+    return {"items": items}
 
 
 # ---------------------------------------------------------------- simulation (demo only)

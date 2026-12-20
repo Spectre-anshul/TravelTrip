@@ -31,7 +31,7 @@ Browser (Amplify Hosting: frontend/)
 API Gateway HTTP API ──► api Lambda ──► DynamoDB (trips, plan versions, alerts, check log)
                              │ async invoke
                              ▼
-EventBridge Scheduler ──► worker Lambda ──► Amazon Bedrock (generate · classify · re-plan)
+EventBridge Scheduler ──► worker Lambda ──► Strands Agents ─► Google Gemini (generate · classify · re-plan)
    (daily, per trip)         │          ──► Amazon Location Service (geocode every place)
                              │          ──► Open-Meteo, GDELT, Wikipedia (public, no keys)
                              ▼
@@ -39,7 +39,7 @@ EventBridge Scheduler ──► worker Lambda ──► Amazon Bedrock (generate
 ```
 
 Everything is serverless and deployed from one SAM template (`template.yaml`). The worker is the only component that
-calls Bedrock, Location Service and the public data sources. Opening a trip, the "Re-evaluate now" button and the daily
+calls the model, Location Service and the public data sources. Opening a trip, the "Re-evaluate now" button and the daily
 schedule all run the same code path (`src/worker/recheck.py`).
 
 | Service | Role |
@@ -47,12 +47,13 @@ schedule all run the same code path (`src/worker/recheck.py`).
 | Amplify Hosting | Serves `frontend/` |
 | API Gateway (HTTP API) | Public entry point, throttled (burst 10, 5 req/s) |
 | Lambda | `api` (HTTP), `worker` (generation and re-checks), `notifier` (email) |
-| Amazon Bedrock | Three calls: itinerary generation, headline classification, minimal-change re-plan |
+| Strands Agents (AWS open source) | Runs the three model calls (itinerary generation, headline classification, minimal-change re-plan) against Google Gemini; packaged as a Lambda layer |
+| SSM Parameter Store | Holds the Gemini API key as a SecureString; only the worker may read it |
 | Amazon Location Service | Geocodes every place; a place it cannot find is dropped, so the map shows no invented points |
 | DynamoDB | One table: `META`, `PLAN#nnn`, `ALERT#…`, `CHECK#…`, plus `SEEN#` dedupe markers and the GDELT cache |
 | EventBridge Scheduler | One daily re-check per trip, ending the day after the trip |
 | Amazon SES | Sends the revised plan |
-| CloudWatch Logs | One JSON line per step (`event: recheck_step`) and per model call (`event: bedrock_call`) |
+| CloudWatch Logs | One JSON line per step (`event: recheck_step`) and per model call (`event: model_call`, with tokens and latency) |
 
 ## The re-check (src/worker/recheck.py)
 
@@ -63,9 +64,10 @@ schedule all run the same code path (`src/worker/recheck.py`).
 3. **News** (`news.py`): GDELT DOC API, last 72 h, city or country plus disruption terms, English only, deduplicated.
    One request per 6 s across all workers (shared limiter in DynamoDB); cached 30 min per city; a throttled reply
    falls back to the cache.
-4. **Classify** (Bedrock): the model sees only numbered fetched headlines and returns, per number, relevance,
+4. **Classify** (model): the model sees only numbered fetched headlines and returns, per number, relevance,
    severity 0–3, area, affected plan places and a one-line impact. The alert's title and URL are copied from the
-   fetched article, never from the model.
+   fetched article, never from the model. If the model cannot be reached, a keyword rule (city name plus a
+   disruption word) classifies the headlines instead, and the check log says so.
 5. **Re-plan** only if a flagged day has outdoor stops or a new alert has severity ≥ 2. The model proposes replacement
    days; code (`plandiff.py`) accepts changes only on affected days, puts back any place it was not allowed to remove,
    geocodes new places, computes the diff and writes `PLAN#n+1`.
@@ -90,18 +92,24 @@ severity-3 alert that is labelled *simulated* everywhere it appears and has no s
 ## Deploy
 
 **Region: `ap-south-1` (Mumbai) for the whole stack.** This account's policy denies Lambda, DynamoDB, API Gateway, SES,
-Scheduler and Location Service in `us-east-1` and `us-west-2`. Bedrock is called in `us-east-1` (`BedrockRegion`) with a
-`us.` inference profile id (`ModelId`).
+Scheduler and Location Service in `us-east-1` and `us-west-2`.
+
+The model is Google Gemini, called through Strands Agents. Put a Gemini API key (Google AI Studio) in SSM once:
+
+```
+aws ssm put-parameter --region ap-south-1 --name /traveltrip/gemini-api-key --type SecureString --value <key>
+```
 
 Needs the AWS CLI, the SAM CLI and Python 3.11.
 
 ```
+python scripts/build_layer.py                                            # Strands + Gemini layer (Linux wheels)
 sam build
 sam deploy --guided --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM   # later: sam build && sam deploy
 python scripts/deploy_frontend.py                                        # publishes frontend/ to Amplify
 ```
 
-Parameters: `ModelId`, `BedrockRegion`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
+Parameters: `ModelId` (default `gemini-2.5-flash`), `GeminiKeyParam`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
 (used for the link in emails). Put the deployed `ApiUrl` in `frontend/js/config.js`.
 
 ## Test
@@ -122,9 +130,10 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
 - Fonts: Inter Tight and Instrument Serif from Google Fonts (SIL Open Font License)
 - Design: Hanami Hollow scroll layout, shader and scenery (`frontend/js/gl.js`, `frontend/js/hanami-scenery.js`, `frontend/assets/scene.jpg`)
+- Model: [Google Gemini](https://ai.google.dev/) API, called through [Strands Agents](https://strandsagents.com/) (Apache-2.0) and the Google Gen AI SDK
 - AWS SDK for Python (boto3), AWS SAM
 
 ## Notes
 
-- IAM statements for Bedrock, Location and Scheduler use `Resource: '*'` for hackathon speed.
+- IAM statements for Location and Scheduler use `Resource: '*'` for hackathon speed.
 - Delete everything after judging with `sam delete` and by deleting the Amplify app.
