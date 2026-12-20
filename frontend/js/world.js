@@ -218,7 +218,7 @@
 
   function pads() {
     const u = unit();
-    return narrow.matches ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, 110] } : { paddingTopLeft: [530 * u, 100 * u], paddingBottomRight: [110 * u, 330 * u] };
+    return narrow.matches ? { paddingTopLeft: [30, 70], paddingBottomRight: [30, 110] } : { paddingTopLeft: [560 * u, 150 * u], paddingBottomRight: [330 * u, 340 * u] };
   }
   function flyTo(pts, maxZoom) {
     if (!ready || !pts.length) return;

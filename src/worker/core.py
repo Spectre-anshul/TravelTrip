@@ -9,7 +9,7 @@ import boto3
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 # Model calls go through Strands Agents (AWS open source) with Google Gemini as the provider.
-MODEL_ID = os.environ.get("MODEL_ID", "gemini-2.5-flash")
+MODEL_ID = os.environ.get("MODEL_ID", "gemini-3.5-flash")
 # The API key lives in SSM Parameter Store as a SecureString, never in code or template parameters.
 KEY_PARAM = os.environ.get("GEMINI_KEY_PARAM", "/traveltrip/gemini-api-key")
 
@@ -45,14 +45,18 @@ def log(event, **fields):
 
 def call_model(system, user_text, purpose, max_tokens=8000, temperature=0.4):
     """One stateless Strands agent turn: system prompt + one user message -> reply text (JSON)."""
+    t0 = time.time()
     # imported here so the unit tests and the other modules do not need the SDK
     from strands import Agent
     from strands.models.gemini import GeminiModel
 
+    key = api_key()
+    log("model_ready", purpose=purpose, setupMs=int((time.time() - t0) * 1000))
     params = {"temperature": temperature, "max_output_tokens": max_tokens, "response_mime_type": "application/json"}
-    if MODEL_ID.startswith("gemini-2.5-flash"):
-        params["thinking_config"] = {"thinking_budget": 0}  # plain JSON tasks: no hidden reasoning tokens
-    model = GeminiModel(client_args={"api_key": api_key()}, model_id=MODEL_ID, params=params)
+    if MODEL_ID.startswith("gemini-3"):
+        params["thinking_config"] = {"thinking_level": "low"}  # plain JSON tasks: keep hidden reasoning short
+    # a hung connection must fail fast instead of eating the whole Lambda timeout
+    model = GeminiModel(client_args={"api_key": key, "http_options": {"timeout": 120_000}}, model_id=MODEL_ID, params=params)
     agent = Agent(model=model, system_prompt=system, callback_handler=None)
     started = time.time()
     result = agent(user_text)

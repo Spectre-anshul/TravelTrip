@@ -109,7 +109,7 @@ sam deploy --guided --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM   # later
 python scripts/deploy_frontend.py                                        # publishes frontend/ to Amplify
 ```
 
-Parameters: `ModelId` (default `gemini-2.5-flash`), `GeminiKeyParam`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
+Parameters: `ModelId` (default `gemini-3.5-flash`), `GeminiKeyParam`, `SenderEmail` (an SES identity verified in ap-south-1) and `FrontendUrl`
 (used for the link in emails). Put the deployed `ApiUrl` in `frontend/js/config.js`.
 
 ## Test
