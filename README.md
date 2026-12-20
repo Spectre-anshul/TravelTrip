@@ -31,7 +31,7 @@ Browser (Amplify Hosting: frontend/)
 API Gateway HTTP API ──► api Lambda ──► DynamoDB (trips, plan versions, alerts, check log)
                              │ async invoke
                              ▼
-EventBridge Scheduler ──► worker Lambda ──► Strands Agents ─► Google Gemini (generate · classify · re-plan)
+EventBridge Scheduler ──► worker Lambda ──► Strands Agents ─► Google Gemini, Groq as backup (generate · classify · re-plan)
    (daily, per trip)         │          ──► Amazon Location Service (geocode every place)
                              │          ──► Open-Meteo, GDELT, Wikipedia (public, no keys)
                              ▼
@@ -47,8 +47,8 @@ schedule all run the same code path (`src/worker/recheck.py`).
 | Amplify Hosting | Serves `frontend/` |
 | API Gateway (HTTP API) | Public entry point, throttled (burst 10, 5 req/s) |
 | Lambda | `api` (HTTP), `worker` (generation and re-checks), `notifier` (email) |
-| Strands Agents (AWS open source) | Runs the three model calls (itinerary generation, headline classification, minimal-change re-plan) against Google Gemini; packaged as a Lambda layer |
-| SSM Parameter Store | Holds the Gemini API key as a SecureString; only the worker may read it |
+| Strands Agents (AWS open source) | Runs the three model calls (itinerary generation, headline classification, minimal-change re-plan) against Google Gemini, switching to Groq (`openai/gpt-oss-120b`) when Gemini fails; packaged as a Lambda layer |
+| SSM Parameter Store | Holds the Gemini and Groq API keys as SecureStrings; only the worker may read them |
 | Amazon Location Service | Geocodes every place; a place it cannot find is dropped, so the map shows no invented points |
 | DynamoDB | One table: `META`, `PLAN#nnn`, `ALERT#…`, `CHECK#…`, plus `SEEN#` dedupe markers and the GDELT cache |
 | EventBridge Scheduler | One daily re-check per trip, ending the day after the trip |
@@ -98,6 +98,7 @@ The model is Google Gemini, called through Strands Agents. Put a Gemini API key 
 
 ```
 aws ssm put-parameter --region ap-south-1 --name /traveltrip/gemini-api-key --type SecureString --value <key>
+aws ssm put-parameter --region ap-south-1 --name /traveltrip/groq-api-key --type SecureString --value <key>   # backup provider
 ```
 
 Needs the AWS CLI, the SAM CLI and Python 3.11.
@@ -130,7 +131,7 @@ python scripts/e2e.py <ApiUrl> <verified-email>               # plan, first chec
 - Walking routes: [OSRM](https://project-osrm.org/) on the [FOSSGIS](https://routing.openstreetmap.de/) public server (foot profile)
 - Fonts: General Sans from Fontshare (ITF Free Font License); Inter Tight and Instrument Serif from Google Fonts (SIL Open Font License)
 - Design: Hanami Hollow scroll layout, shader and scenery (`frontend/js/gl.js`, `frontend/js/hanami-scenery.js`, `frontend/assets/scene.jpg`)
-- Model: [Google Gemini](https://ai.google.dev/) API, called through [Strands Agents](https://strandsagents.com/) (Apache-2.0) and the Google Gen AI SDK
+- Models: [Google Gemini](https://ai.google.dev/) API, with [Groq](https://groq.com/) (`openai/gpt-oss-120b`) as the backup, called through [Strands Agents](https://strandsagents.com/) (Apache-2.0) the Google Gen AI SDK and the OpenAI Python SDK
 - AWS SDK for Python (boto3), AWS SAM
 
 ## Notes

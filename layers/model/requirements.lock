@@ -1,8 +1,9 @@
-# Strands Agents + Gemini for the worker Lambda (python3.11, x86_64). Resolved set, Windows-only packages removed.
+# Strands Agents + Gemini + OpenAI-compatible provider (Groq) for the worker Lambda (python3.11, x86_64). Resolved set, Windows-only packages removed.
 # Rebuild the layer with: python scripts/build_layer.py
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
+aws-bedrock-token-generator==1.1.0
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
@@ -18,10 +19,12 @@ httpcore2==2.18.1
 httpx==0.29.0
 httpx2==2.18.1
 idna==3.22
+jiter==0.21.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 mcp==2.3.0
 mcp-types==2.3.0
+openai==3.74.1
 opentelemetry-api==1.46.2
 opentelemetry-instrumentation==0.67b2
 opentelemetry-instrumentation-threading==0.67b2

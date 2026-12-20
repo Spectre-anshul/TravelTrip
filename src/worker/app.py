@@ -11,7 +11,7 @@ import boto3
 
 import photos
 import recheck
-from core import MODEL_ID, TABLE, call_model, extract_json, geocode_place, now_ts
+from core import LAST_USED, TABLE, call_model, extract_json, geocode_place, now_ts
 
 WORKER_ARN = os.environ.get("WORKER_ARN", "")
 SCHEDULER_ROLE_ARN = os.environ.get("SCHEDULER_ROLE_ARN", "")
@@ -188,7 +188,7 @@ def do_generate(trip_id):
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={":s": "ready", ":v": 1, ":t": now_ts()},
         )
-        put_check(pk, "plan generated", model=MODEL_ID)
+        put_check(pk, "plan generated", model=LAST_USED["model"])
         ensure_schedule(trip_id, meta)
         return True
     except Exception as exc:

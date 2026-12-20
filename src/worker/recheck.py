@@ -14,7 +14,7 @@ import emailer
 import news
 import plandiff
 import weather
-from core import MODEL_ID, TABLE, call_model, extract_json, geocode_place, log, now_ts, plain
+from core import LAST_USED, TABLE, call_model, extract_json, geocode_place, log, now_ts, plain
 
 CLASSIFY_SYSTEM = (
     "You screen news headlines for a traveller. Judge only the numbered items you are given; "
@@ -307,7 +307,7 @@ def run(trip_id, simulate=None):
 
         # 4. classify
         n_alerts, n_sent, c_error = classify(feed["articles"], plan, meta, start, end)
-        step("classify", sent=n_sent, relevant=len(n_alerts), model=MODEL_ID if n_sent else None,
+        step("classify", sent=n_sent, relevant=len(n_alerts), model=LAST_USED["model"] if n_sent and not c_error else None,
              **({"error": c_error} if c_error else {}))
 
         if simulate:

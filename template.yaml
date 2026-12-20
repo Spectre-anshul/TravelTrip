@@ -11,6 +11,14 @@ Parameters:
     Type: String
     Default: /traveltrip/gemini-api-key
     Description: Name of the SSM SecureString parameter that holds the Gemini API key
+  GroqKeyParam:
+    Type: String
+    Default: /traveltrip/groq-api-key
+    Description: Name of the SSM SecureString parameter that holds the Groq API key (backup provider)
+  GroqModel:
+    Type: String
+    Default: openai/gpt-oss-120b
+    Description: Groq model used when Gemini fails
   SenderEmail:
     Type: String
     Default: ''
@@ -30,6 +38,8 @@ Globals:
         TABLE_NAME: !Ref TripsTable
         MODEL_ID: !Ref ModelId
         GEMINI_KEY_PARAM: !Ref GeminiKeyParam
+        GROQ_KEY_PARAM: !Ref GroqKeyParam
+        GROQ_MODEL: !Ref GroqModel
         SENDER_EMAIL: !Ref SenderEmail
 
 Resources:
@@ -110,7 +120,7 @@ Resources:
             Method: POST
             Path: /trips/{id}/email
 
-  # Strands Agents + Gemini SDK, built by scripts/build_layer.py (Linux wheels, pinned)
+  # Strands Agents + Gemini and OpenAI-compatible (Groq) SDKs, built by scripts/build_layer.py (Linux wheels, pinned)
   ModelLayer:
     Type: AWS::Serverless::LayerVersion
     Properties:
@@ -146,7 +156,9 @@ Resources:
             - Effect: Allow
               Action:
                 - ssm:GetParameter
-              Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiKeyParam}'
+              Resource:
+                - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GeminiKeyParam}'
+                - !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GroqKeyParam}'
             - Effect: Allow
               Action:
                 - geo-places:SearchText
