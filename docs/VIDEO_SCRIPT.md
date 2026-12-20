@@ -1,6 +1,6 @@
 # TravelTrip demo video: script (under 3:00)
 
-About 410 spoken words, which fits 3:00 at a normal pace with room for pauses. Each section has a time target, what
+About 391 spoken words, which fits 3:00 at a normal pace with room for pauses. Each section has a time target, what
 to show, and what to say. The **On screen** lines are short captions to add in editing, so details that don't fit
 in the voice-over still appear in the video. Upload as **Unlisted** or **Public**.
 
@@ -33,10 +33,10 @@ and emails you the new plan."
 - Generate, and show the progress stages.
 
 **Say:**
-"The budget works in any currency. 'Local life' adds the places locals actually use. Must-visit places are your
-dealbreakers, and they're also where prompt injection would get in. So each one is looked up on the map near the
-city first, and the model only ever sees the map's own name. A real place is kept and can never be swapped out.
-Junk is turned down, and the page says why. Every stop in the plan is geocoder-verified, so nothing is invented."
+"Budget in any currency. 'Local life' adds places locals actually use. Must-visit places are your dealbreakers,
+and that's where prompt injection would get in. So each is looked up on the map near the city first, and the model
+only sees the map's own name. Real places are kept and never swapped out. Junk is turned down, with the reason.
+Every stop is geocoder-verified, so nothing is invented."
 
 **On screen:**
 - Kyoto, India → "We found Kyoto in Japan".
@@ -67,19 +67,12 @@ apps worth installing, like the Delhi Metro, Uber or Paytm."
 3. Show the alert email: the at-risk box, the alternative, and "what changed and why".
 
 **Say:**
-"The hard part is deciding when to alert when the data is patchy. Every possible issue gets a confidence score,
-based on:
-- how severe it is,
-- whether the weather and the news agree,
-- how many news sources report it,
-- how fresh the news is,
-- how far ahead the forecast is.
-
-Severe issues go out at once. A single weak signal waits for the next check to confirm it. We never repeat an
-alert unless it gets worse. We send an all-clear only when the data is fresh again, and a broken feed is never
-read as good news. Checks get more frequent as the trip gets close: daily, then every six hours, then hourly. We
-also watch both ends of your journey. Here it found fog in Delhi on the return day, and it suggests the nearest
-clear day to travel instead."
+"The hard part is deciding when to alert when the data is patchy. Every issue gets a confidence score from
+severity, whether weather and news agree, how many sources report it, and how fresh it is. Severe issues go out at
+once. A weak signal waits for the next check to confirm it. No repeats, and an all-clear only when the data is
+fresh again: a broken feed is never read as good news. Checks get more frequent as the trip gets close, up to
+hourly. Both ends of the journey are watched too: here it found fog in Delhi on the return day, and suggests the
+nearest clear day instead."
 
 **On screen:** every decision and its reason is stored and shown. A run lock stops duplicate emails.
 
@@ -88,18 +81,12 @@ clear day to travel instead."
 **Show:** the architecture diagram from the README, then quick cuts of the console tabs.
 
 **Say:**
-"It's fully serverless on AWS in Mumbai, built with SAM:
-- API Gateway's HTTP API calls three Python Lambdas: the API, the worker and the notifier.
-- DynamoDB is a single table holding trips, plan versions, alerts, checks and policy state.
-- EventBridge Scheduler gives each trip its own re-check schedule, and its rate changes with the cadence.
-- Amazon Location Service verifies every place and every must-visit.
-- Alerts are published to an SNS topic. The notifier Lambda turns them into SES emails.
-- API keys live in SSM Parameter Store.
-- Every model call and decision is logged to CloudWatch as structured events.
-- The frontend is hosted on Amplify.
-
-The model runs through Strands Agents on Gemini, with Groq as the automatic backup. Weather comes from Open-Meteo,
-news from GDELT, photos from Wikipedia, and walking routes from OSRM."
+"It's fully serverless on AWS in Mumbai, built with SAM. An API Gateway HTTP API calls three Python Lambdas: API,
+worker and notifier. One DynamoDB table holds trips, plan versions, alerts and checks. EventBridge Scheduler gives
+each trip its own schedule, retimed as the trip nears. Amazon Location verifies every place. Alerts go to an SNS
+topic, and the notifier sends them through SES. Keys live in SSM, logs in CloudWatch, and the site is on Amplify.
+The model runs through Strands Agents on Gemini, with Groq as backup. Weather comes from Open-Meteo, news from
+GDELT, photos from Wikipedia, and routes from OSRM."
 
 **On screen:** Lambda · API Gateway · DynamoDB · EventBridge Scheduler · Amazon Location · SNS · SES · SSM · CloudWatch · Amplify · SAM
 
